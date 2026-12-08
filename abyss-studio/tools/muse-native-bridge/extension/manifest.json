@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Abyss Muse - Profile 30",
+  "version": "1.2.0",
+  "minimum_chrome_version": "120",
+  "description": "Local Muse queue and owner-authorized session import to the local encrypted API. No debugger, proxy changes, or public posting.",
+  "permissions": ["storage", "alarms", "downloads", "cookies"],
+  "host_permissions": ["https://muse.ai/*", "http://127.0.0.1:4332/*"],
+  "background": {"service_worker": "background.js"},
+  "content_scripts": [{"matches": ["https://muse.ai/*"], "js": ["content.js"], "run_at": "document_idle"}],
+  "action": {"default_popup": "popup.html", "default_title": "Abyss Muse local queue"}
+}

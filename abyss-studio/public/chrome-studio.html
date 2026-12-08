@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mở YouTube Studio · Abyss Studio</title><link rel="icon" href="/ui-icons.svg" type="image/svg+xml">
+<style>
+:root{font:16px/1.55 "Segoe UI",sans-serif;color:#173b32;background:#f4f7f5}body{margin:0;padding:clamp(16px,7vh,80px) 16px}main{max-width:38rem;margin:auto;background:white;border:1px solid #d7e3db;border-radius:14px;padding:clamp(18px,4vw,32px)}header{display:flex;gap:10px;align-items:center;font-weight:600}header img{width:30px;height:30px}h1{font-size:1.45rem;margin:24px 0 4px}p{margin:6px 0}ol{padding-left:1.5em}li{margin:6px 0}label{display:block;font-weight:600}input,button{font:inherit;border-radius:6px;padding:7px 10px}input{box-sizing:border-box;width:100%;border:1px solid #b8c9bf;margin:5px 0}button{background:#205c4a;color:white;border:0;cursor:pointer}#identity{color:#4b635b}#setup{border-top:1px solid #d7e3db;margin-top:18px;padding-top:4px}
+</style>
+</head>
+<body><main><header><img src="/ui-icons.svg" alt="">Abyss Studio</header>
+<h1>Mở YouTube Studio</h1><p id="identity"></p><p id="status" role="status">Đang kiểm tra proxy của hồ sơ…</p>
+<section id="setup" hidden><h2 style="font-size:1.05rem">Kết nối tiện ích Abyss Proxy</h2>
+<ol><li>Mở <code>chrome://extensions</code> trong một tab mới của cửa sổ này.</li>
+<li>Bật <strong>Chế độ dành cho nhà phát triển</strong>, bấm <strong>Tải tiện ích đã giải nén</strong> và chọn thư mục bên dưới. Nếu tiện ích đã được cài, hãy bật lại.</li>
+<li>Quay về tab này. YouTube Studio sẽ tự mở khi Chrome xác nhận proxy.</li></ol>
+<label for="directory">Thư mục tiện ích của hồ sơ</label><input id="directory" readonly>
+<button id="copy" type="button">Chép đường dẫn</button> <span id="copied" role="status"></span></section>
+</main><script src="/chrome-studio.js" type="module"></script></body></html>

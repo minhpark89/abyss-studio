@@ -5,17 +5,28 @@ const clockDate=new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit'
 const date=s=>Number.isFinite(Date.parse(s))?clockDate.format(Date.parse(s)):'—';
 const txt=(tag,value)=>Object.assign(document.createElement(tag),{textContent:value});
 const route='/api/studio/youtube';
+let youtubeOrigin=location.origin;
+let callbackBinding;
 let lastKey='',ticket=0,statusMessage='',loading=false;
 let attempt=null,sending=false;
 const defaultChannel='UC0HHGW2X_MPmuB8CQ_HzV_Q';
 const savedChannel='yt-report-channel';
-let channel=sessionStorage.getItem(savedChannel) || localStorage.getItem(savedChannel) || '';
+const query=new URLSearchParams(location.search);
+const linkedChannel=query.get('channel');
+let channel=/^UC[\w-]{22}$/.test(linkedChannel || '') ? linkedChannel : sessionStorage.getItem(savedChannel) || localStorage.getItem(savedChannel) || '';
+const workspace=query.get('workspace');
+const scoped=Boolean(workspace && /^UC[\w-]{22}$/.test(linkedChannel||''));
+if (/^[a-z0-9-]+$/.test(workspace || '')) {
+  const back=$('yt-back-channel');
+  back.href='/control-room?channel='+encodeURIComponent(workspace);
+  back.hidden=false;
+}
 let state=null, lastReport=null, settings=false, embeddedPanel=null, embeddedReady=false;
 
 async function request(url,body) {
   const options=body?{method:'POST',headers:{'X-Abyss-Client':'1','Content-Type':'application/json'},body:JSON.stringify(body)}:{};
   let res;
-  try{res=await fetch(url,{...options,cache:'no-store',signal:AbortSignal.timeout(body?.action==='vidiq-enable'?50_000:12_000)});}
+  try{res=await fetch(new URL(url,youtubeOrigin),{...options,cache:'no-store',signal:AbortSignal.timeout(body?.action==='vidiq-enable'?50_000:12_000)});}
   catch{throw Error('Chưa nhận được phản hồi từ Abyss Studio trên PC. Hãy kiểm tra lại trạng thái.');}
   const data=await res.json();
   if(!res.ok)throw Error(data.error);
@@ -93,6 +104,23 @@ function show(report,pending=false) {
   const videos=box('Hiệu suất video');
   if(a?.videoMessage)videos.append(txt('p',a.videoMessage));
   const privateRows=a?.videos || [];
+  if(privateRows.length){
+    const reported=new Set(privateRows.map(r=>r.video));
+    const missing=publicRows.filter(r=>!reported.has(r.video)).sort((left,right)=>
+      (right.published || right.at || '').localeCompare(left.published || left.at || ''));
+    if(missing.length){
+      videos.append(txt('h3','Video công khai chưa có số liệu Analytics trong kỳ'),
+        txt('p','Kỳ báo cáo từ '+calendar(a.start)+' đến '+calendar(a.end)+'. Lượt xem bên dưới là số tích lũy công khai của từng video.'));
+      const headers=['Video','Lượt xem công khai','Lần ghi nhận lượt xem'];
+      const rows=missing.map(r=>[r.title,num(r.views),date(r.at)]);
+      table(videos,headers,rows.slice(0,3));
+      if(rows.length>3){
+        const more=document.createElement('details');
+        more.append(txt('summary','Xem thêm '+(rows.length-3)+' video chưa có số liệu trong kỳ'));
+        videos.append(more);table(more,headers,rows.slice(3));
+      }
+    }
+  }
   const ranked=[...(privateRows.length?privateRows:publicRows)].sort((a,b)=>b.views-a.views);
   if(ranked.length){
     const caption=privateRows.length?'YouTube Analytics · '+calendar(a.start)+' – '+calendar(a.end)+' (giờ Thái Bình Dương)':'Lượt xem tích lũy từ dữ liệu công khai';
@@ -121,6 +149,25 @@ function show(report,pending=false) {
       table(more,headers,rows.slice(10));
     }
   }else videos.append(txt('p','Chưa có số liệu theo video trong báo cáo này.'));
+  if(report.suggestedSources){
+    const group=box('Video nào giới thiệu người xem qua Suggested?',true);
+    const source=report.suggestedSources;
+    group.append(txt('p','Nguồn Google trả về, tối đa 25 video giới thiệu mỗi tập. Phút xem được làm tròn. Ngày báo cáo theo giờ Thái Bình Dương.'));
+    for(const entry of Object.values(source.videos).sort((a,b)=>(b.start_pacific||'').localeCompare(a.start_pacific||''))){
+      const row=document.createElement('details');
+      row.append(txt('summary',entry.title||'Video đang chờ thông tin'));group.append(row);
+      if(entry.refresh_error)row.append(txt('p',entry.refresh_error));
+      if(!entry.referrers?.length){
+        row.append(txt('p',entry.suggested?'Suggested có '+num(entry.suggested.views)+' lượt xem. Google chưa hiển thị tên nguồn.':'Chưa có số liệu chi tiết để đánh giá tệp người xem.'));
+        continue;
+      }
+      row.append(txt('p',calendar(entry.start_pacific)+' – '+calendar(entry.end_requested_pacific)+' · '+num(entry.reported_detail_views)+' lượt được giải thích trong danh sách. Tổng lượt Suggested do API trả về: '+num(entry.suggested?.views)+'.'));
+      table(row,['Video giới thiệu','Kênh','Lượt xem','Phút xem'],entry.referrers.map(r=>{
+        const info=source.source_videos[r.id];
+        return [info?.title||r.id,info?.channel||'—',num(r.views),num(r.minutes)];
+      }));
+    }
+  }
   if(days.length){
     const daily=box('Số liệu theo ngày',true);
     daily.append(txt('p','YouTube Analytics · '+calendar(a.start)+' – '+calendar(a.end)+(report.analyticsAt?' · Cập nhật '+date(report.analyticsAt):'')));
@@ -144,7 +191,6 @@ function show(report,pending=false) {
       txt('pre',Array.isArray(v.data)&&v.data.every(x=>typeof x==='string')?v.data.join('\n'):JSON.stringify(v.data,null,2)));
   }
 }
-const query=new URLSearchParams(location.search);
 const embedded=query.get('embed')==='1' && parent!==window;
 const parentOrigin=embedded && document.referrer?new URL(document.referrer).origin:'';
 function notifyParent() {
@@ -185,15 +231,19 @@ function connection(s) {
   const expired=$('yt-day').value==='latest' && /hết hạn|thu hồi/i.test(lastReport?.message || '');
   const needConsent=!s.authorized || expired;
   attempt=s.authorization;
+  $('yt-consent-url').value=attempt?.url || '';
+  $('yt-open-url').hidden=/\bElectron\//i.test(navigator.userAgent);
+  $('yt-copy-url').disabled=!attempt?.url;
+  if(attempt?.url)$('yt-open-url').href=attempt.url;else $('yt-open-url').removeAttribute('href');
   $('yt-notice').hidden=!attempt && !s.readOnly && (settings || !needConsent);
   $('yt-wait-actions').hidden=!attempt;
   $('yt-cancel').disabled=sending;$('yt-retry').disabled=sending || s.readOnly;
   $('yt-next').hidden=Boolean(attempt);
-  $('yt-next').disabled=sending || Boolean(s.busy);
+  $('yt-next').disabled=sending || Boolean(s.busy && s.busy!=='sync');
   if(attempt){
     const seconds=Math.max(0,Math.ceil((attempt.expiresAt-Date.now())/1000));
     $('yt-account').textContent='Đang chờ bạn xác nhận trên Google';
-    $('yt-guidance').textContent='Còn '+Math.floor(seconds/60)+' phút '+String(seconds%60).padStart(2,'0')+' giây. Nếu đã đóng cửa sổ, bạn có thể mở lại hoặc hủy.';
+    $('yt-guidance').textContent='Dán liên kết vào Chrome quản lý kênh. Còn '+Math.floor(seconds/60)+' phút '+String(seconds%60).padStart(2,'0')+' giây.';
   }else if(s.readOnly){
     $('yt-account').textContent='Đang xem báo cáo đã lưu trên PC';
     $('yt-guidance').textContent='Cần dịch vụ quản lý kênh để cập nhật kết nối.';
@@ -211,6 +261,16 @@ function connection(s) {
 function status(s) {
   if(state?.busy && !s.busy)statusMessage=s.message;
   state=s;channel=s.channel;
+  const fallback=$('yt-google-return');
+  fallback.hidden=!s.linkConsent || !s.configured;
+  if(!fallback.hidden){
+    callbackBinding ||= import(new URL('/channel-chrome.js',youtubeOrigin)).then(module=>
+      module.callbackForm(fallback,()=>{lastKey='';reload(true);}));
+    callbackBinding.then(setChannel=>setChannel(state?.channel || null)).catch(()=>{callbackBinding=null;fallback.hidden=true;});
+  }
+  if(query.get('consent')==='returned' && s.lastConnection?.channels?.includes(channel)){
+    statusMessage='Đã kết nối '+(s.channels.find(c=>c.id===channel)?.title || channel)+'.';
+  }
   const channels=$('yt-channel'), signature=JSON.stringify(s.channels);
   if(channels.dataset.list!==signature){
     channels.dataset.list=signature;
@@ -218,7 +278,7 @@ function status(s) {
     channels.replaceChildren(...s.channels.map(c=>new Option(
       names.indexOf(c.title)===names.lastIndexOf(c.title)?c.title:c.title+' · '+c.id,c.id)));
   }
-  channels.value=channel;channels.disabled=sending || Boolean(s.readOnly);
+  channels.value=channel;channels.disabled=scoped || sending || Boolean(s.readOnly);
   const selected=s.channels.find(c=>c.id===channel);
   const info=s.authorized?'Đã lưu quyền Google cho '+selected.title+' ('+channel+').':
     s.configured?'File OAuth đã lưu trên PC. Bạn có thể thêm kênh bằng tài khoản Google.':'Bắt đầu bằng file OAuth của Desktop app.';
@@ -243,7 +303,7 @@ function remember(id) {
   channel=id;
   sessionStorage.setItem(savedChannel,id);localStorage.setItem(savedChannel,id);
 }
-const consentKey='yt-pending-consent';
+const consentKey=scoped?'yt-pending-consent:'+workspace+':'+linkedChannel:'yt-pending-consent';
 let pendingConsent=null;
 try{
   const stored=JSON.parse(sessionStorage.getItem(consentKey) || 'null');
@@ -253,8 +313,10 @@ function consentResult(s) {
   if(!pendingConsent || s.authorization)return '';
   const knownIds=pendingConsent.knownIds;
   const confirmed=s.lastConnection?.id===pendingConsent.id?(s.lastConnection.channels || []):[];
-  const candidate=s.channels.find(c=>c.authorized && confirmed.includes(c.id)) ||
-    s.channels.find(c=>c.authorized && !knownIds.includes(c.id));
+  const expected=scoped?linkedChannel:pendingConsent.expected;
+  const candidate=expected ? s.channels.find(c=>c.authorized && c.id===expected && confirmed.includes(c.id)) :
+    s.channels.find(c=>c.authorized && confirmed.includes(c.id)) || s.channels.find(c=>c.authorized && !knownIds.includes(c.id));
+  if(expected && confirmed.length && !candidate)statusMessage='Tài khoản vừa xác nhận thuộc kênh khác. Chọn lại đúng kênh '+expected+'.';
   pendingConsent=null;sessionStorage.removeItem(consentKey);
   if(candidate){
     $('yt-day').value='latest';$('vidiq-key').value='';
@@ -270,11 +332,21 @@ async function reload(force=false) {
   try{
     let s=await fetchStatus(channel);
     if(active!==ticket)return;
+    if(location.port==='4320' && !s.linkConsent && youtubeOrigin===location.origin){
+      const next='http://127.0.0.1:4321';
+      try{
+        const reply=await fetch(new URL(route+(channel?'?channel='+encodeURIComponent(channel):''),next),{cache:'no-store',signal:AbortSignal.timeout(2000)});
+        const newer=await reply.json();
+        if(active!==ticket)return;
+        if(reply.ok && newer.linkConsent){youtubeOrigin=next;s=newer;}
+      }catch{}
+    }
+    if(scoped && s.channel!==linkedChannel)throw Error('Chưa đọc được đúng kênh từ dịch vụ YouTube. Hãy tải lại báo cáo.');
     if(!s.channels){
       if(!s.authorization)attachUpdatedService();
       s={...s,channel:defaultChannel,channels:[{id:defaultChannel,title:'Abyss Fieldnotes',authorized:s.authorized}],readOnly:true};
     }else{
-      const next=consentResult(s) || (!s.channels.some(c=>c.id===channel) && !s.authorized && s.channels.find(c=>c.authorized)?.id);
+      const next=consentResult(s) || (!scoped && !s.channels.some(c=>c.id===channel) && !s.authorized && s.channels.find(c=>c.authorized)?.id);
       if(next && next!==s.channel){
         lastKey='';show(null,true);s=await fetchStatus(next);
         if(active!==ticket)return;
@@ -289,7 +361,7 @@ async function reload(force=false) {
     if(force || key!==lastKey){
       const report=await request(route+'/report?day='+encodeURIComponent(day)+'&channel='+encodeURIComponent(channel));
       if(active!==ticket)return;
-      if(report?.channelId && report.channelId!==channel)throw Error('Mã kênh của báo cáo không khớp với kênh đang xem.');
+      if(report && (scoped || report.channelId) && report.channelId!==channel)throw Error('Mã kênh của báo cáo không khớp với kênh đang xem.');
       show(report);lastKey=key;connection(s);
     }
     notifyParent();
@@ -301,14 +373,14 @@ async function action(command,body={}) {
   sending=true;ticket++;loading=false;statusMessage='';
   const knownIds=state.channels.filter(c=>c.authorized).map(c=>c.id);
   $('yt-channel').disabled=true;connection(state);
-  const pending={configure:'Đang lưu file OAuth trên PC…',authorize:'Đang mở trang xác nhận Google…',
+  const pending={configure:'Đang lưu file OAuth trên PC…',authorize:'Đang lấy liên kết Google…',
     'cancel-authorization':'Đang hủy lượt chờ…','retry-authorization':'Đang mở lại Google…',sync:'Đang bắt đầu đồng bộ…',disconnect:'Đang ngắt kết nối…'};
   $('yt-status').textContent=pending[command] || 'Đang cập nhật kết nối vidIQ…';
   let ok=false;
   try{
     const result=await request(route,{action:command,channel,...body});
     if(['authorize','retry-authorization'].includes(command) && result.authorization){
-      pendingConsent={id:result.authorization.id,knownIds};sessionStorage.setItem(consentKey,JSON.stringify(pendingConsent));
+      pendingConsent={id:result.authorization.id,knownIds,...(command==='retry-authorization' && pendingConsent?.expected?{expected:pendingConsent.expected}:{})};sessionStorage.setItem(consentKey,JSON.stringify(pendingConsent));
       setView(false);
     }
     if(!result.busy)statusMessage=result.message;
@@ -324,7 +396,7 @@ $('yt-open-settings').onclick=()=>setView(true);
 $('yt-next').onclick=()=>{
   if(!state)return;
   if(state.readOnly){location.reload();return;}
-  if(state.configured){action('authorize');return;}
+  if(state.configured){action('authorize',workspace || state.authorized?{expected:channel}:{});return;}
   setView(true);$('yt-setup').open=true;$('yt-client').focus();
 };
 $('yt-import').onclick=async()=>{
@@ -333,7 +405,7 @@ $('yt-import').onclick=async()=>{
   try{const client=JSON.parse((await f.text()).replace(/^\uFEFF/,''));if(await action('configure',{client}))$('yt-client').value='';}
   catch{$('yt-status').textContent='File JSON không hợp lệ.';}
 };
-$('yt-add').onsubmit=e=>{e.preventDefault();action('authorize',{email:$('yt-email').value.trim()});};
+$('yt-add').onsubmit=e=>{e.preventDefault();action('authorize',{email:$('yt-email').value.trim(),...(scoped?{expected:linkedChannel}:{})});};
 $('yt-channel').onchange=()=>{
   remember($('yt-channel').value);
   pendingConsent=null;sessionStorage.removeItem(consentKey);
@@ -348,6 +420,11 @@ $('vidiq-enable').onclick=async()=>{
 };
 $('vidiq-remove').onclick=()=>action('vidiq-remove');
 $('yt-cancel').onclick=()=>attempt && action('cancel-authorization',{attemptId:attempt.id});
+$('yt-copy-url').onclick=async()=>{
+  if(!attempt?.url)return;
+  try{await navigator.clipboard.writeText(attempt.url);$('yt-status').textContent='Đã chép liên kết. Dán vào Chrome đang dùng cho kênh.';}
+  catch{const field=$('yt-consent-url');field.focus();field.select();$('yt-status').textContent='Bấm Ctrl+C để chép liên kết đã chọn.';}
+};
 $('yt-retry').onclick=()=>attempt && action('retry-authorization',{attemptId:attempt.id});
 $('yt-disconnect').onclick=()=>action('disconnect');
 $('yt-sync').onclick=()=>action('sync');

@@ -1,0 +1,17 @@
+{
+  "slug": "weather-casebook",
+  "name": "Weather Casebook",
+  "prefix": "WC",
+  "date": "2026-12-08",
+  "market": "US",
+  "language": "en-US",
+  "episode": "WC005",
+  "title": "The Mayfield Tornado Trapped Her. She Dialed for Someone Else",
+  "status": "Máy này đang chờ nhận bàn giao của kênh.",
+  "publication": "Chưa xác nhận trạng thái đăng trên máy này.",
+  "next": "Nhận gói bàn giao từ máy phụ trách kênh và kiểm tra đúng tập.",
+  "links": {},
+  "jobs": [],
+  "queue": [],
+  "decisions": []
+}

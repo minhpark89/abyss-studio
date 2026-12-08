@@ -1,3 +1,10 @@
+// Long-running desktop sessions may still serve the catalogue format for D episodes only.
+export async function packagedSeries() {
+  const res = await fetch('/production/visual-lab/fieldnotes-series.json', {cache:'no-cache'});
+  if (!res.ok) throw Error('Chưa đọc được danh mục phim theo seri.');
+  return res.json();
+}
+
 export function renderActions(file,notify) {
   const group = document.createElement('span');
   group.className = 'render-actions';

@@ -3,7 +3,8 @@ node.innerHTML='<div class="runtime-service"><span class="runtime-dot"></span><d
 document.querySelector('#notice').after(node);
 let busy=false;
 async function refresh(){
- if(busy)return;busy=true;
+ if(busy || document.hidden || !document.querySelector('#panel-channels').hidden)return;
+ busy=true;
  try{
   const response=await fetch('/api/studio/runtime',{cache:'no-store'});if(!response.ok)throw Error('offline');const value=await response.json(),r=value.render;
   node.classList.toggle('runtime-offline',!value.api.online);
@@ -19,4 +20,5 @@ async function refresh(){
   node.classList.add('runtime-offline');node.querySelector('#runtime-api').textContent='Chưa kết nối được Abyss';node.querySelector('#runtime-mode').textContent='Đang thử kết nối lại…';
  }finally{busy=false;}
 }
+addEventListener('hashchange',refresh);
 refresh();setInterval(refresh,3000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});

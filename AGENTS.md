@@ -14,6 +14,18 @@
 
 ## Chọn kênh khi mở phiên Codex CLI
 
+Chủ kênh quản lý Chrome thủ công ở **Trung tâm theo dõi → Hồ sơ Chrome**. Khi cần cấp lại quyền YouTube, gửi [trang hồ sơ của kênh](http://127.0.0.1:4320/control-room#chrome) với tham số `?channel=<slug>` trước `#chrome`. Chủ kênh tự chép liên kết Google hoặc mở trong hồ sơ đã gắn. Chủ kênh có thể gán proxy cho Chrome riêng hoặc cho từng hồ sơ Chrome trên PC bằng tiện ích Abyss Proxy. Các phiên phân tích dùng API và hồ sơ chạy nền của kênh.
+
+Mỗi phiên song song làm việc trong một kênh. Từ gốc workspace, dùng `./abyss-studio/Open-Channel.ps1 <slug-kênh>`. Chọn kênh theo yêu cầu hoặc thư mục phiên. Lấy checkpoint, hàng đợi, tệp tạm, biên nhận và đường dẫn tập từ đúng kênh đó. Ghi kế hoạch qua API workplan với mã kênh rõ ràng. Các sổ `production/state.json`, `journal.jsonl` và `SESSION_HANDOFF.md` lịch sử biển sâu dành cho Abyss Fieldnotes. Khi sửa mã app dùng chung, đọc lại tệp trên đĩa và chỉ sửa phần liên quan để giữ thay đổi của phiên khác.
+
+Trong Kho video, nút **Xem dung lượng MP4** đối chiếu master của một tập đã đăng với YouTube và QA. Chỉ xóa các đường dẫn chủ kênh xác nhận trên màn hình xem trước. Lần dọn được ghi dưới `production/channels/<kênh>/archive/`.
+
+Chrome cá nhân và chuột, bàn phím của Windows dành cho chủ kênh. Áp dụng cả khi checkpoint cũ ghi tiếp tục ở một cửa sổ hay Profile Chrome cụ thể. Các phiên Codex chạy tác vụ từ CLI/API. Khi cần giao diện web cho QA hoặc thao tác Studio được giao, dùng `withChannelPage(slug, 'app' | 'studio', callback)` trong `abyss-studio/lib/channel-browser.js`. Chromium chạy headless bằng pipe và hồ sơ riêng của kênh. Không dùng điều khiển màn hình, kết nối vào Chrome cá nhân, chép cookie hoặc chuyển Profile 30/33 sang phiên nền. Nếu cần xác thực, báo đúng kênh và bước đang chờ; chủ kênh chủ động mở đăng nhập hồ sơ vận hành. Muse dùng API. Lưu tiến độ và phần cần chủ kênh xử lý trong kế hoạch/checkpoint để xem từ app.
+
+Khi mở hoặc tiếp tục phiên, đối chiếu mục này trước khi dùng trình duyệt. Nút mở Chrome cá nhân trong app dành cho chủ kênh tự bấm. Nếu Google hết hạn, chỉ dẫn chủ kênh tới **Tổng quan → Kết nối lại Google** trên đúng kênh. Sau xác nhận, app đồng bộ báo cáo qua API.
+
+**Weather Casebook** dùng mã `WC` cho loạt phim tài liệu thời tiết Mỹ. “Kênh mới” trong mạch Buffalo, “Buffalo 1977” hoặc “WC001” nối sang [checkpoint Weather Casebook](abyss-studio/production/channels/weather-casebook/CHECKPOINT.md) và [quy trình dựng](abyss-studio/production/channels/weather-casebook/RENDER.md). Phiên có Chrome do chủ kênh gửi đối chiếu đúng channel ID trước khi thiết lập YouTube.
+
 Khi lệnh có dạng “Tạo tập mới cho niche …” hoặc “Chạy niche …”, vào [codex-video-factory](codex-video-factory/AGENTS.md), đọc hồ sơ `niches/<niche>/niche.json` cùng [sổ repo](codex-video-factory/REPO_REGISTRY.json). Ghi kết quả dưới `production/<niche>/<tập>/execution_trace.json` trong repo đó và cập nhật đúng checkpoint kênh sau khi kiểm bản xuất.
 
 - Mở [danh mục kênh](abyss-studio/production/channels/README.md). Khi người dùng ghi tên kênh hoặc mã tập, đọc `CHECKPOINT.md` và `RENDER.md` trong đúng thư mục. **Abyss Fieldnotes** dùng [abyss-fieldnotes](abyss-studio/production/channels/abyss-fieldnotes/CHECKPOINT.md) cho loạt D. **Second Bell Pictures** dùng [second-bell](abyss-studio/production/channels/second-bell/CHECKPOINT.md) cho loạt SB. Nếu đang làm một kênh trong cùng phiên, “tiếp tục” nối việc của kênh đó.
@@ -24,6 +36,8 @@ Khi lệnh có dạng “Tạo tập mới cho niche …” hoặc “Chạy nic
 Với **Second Bell Pictures**, theo bốn bước trong [quy trình phim Muse](abyss-studio/production/channels/second-bell/RENDER.md#dựng-từ-shot-list-đến-bản-duyệt). Từ kịch bản, chốt nhịp lật, trục nhìn và hồ sơ nhân vật trước khi tạo take. Dùng bảng cảnh, trình gửi Muse nền, timeline HyperFrames và kiểm phim đã mã hóa trong thư mục của tập.
 
 ## Tiếp tục công việc Abyss Studio / video biển sâu
+
+**Áp dụng cho mọi tập Abyss Fieldnotes từ D008 full-v3.** Mã tập, mã ca lặn và tên công cụ dựng chỉ dùng trong hồ sơ sản xuất. Khi khởi tạo từ bản mẫu cũ, dùng [quy tắc chữ dành cho khán giả](abyss-studio/production/channels/abyss-fieldnotes/RENDER.md#chữ-trong-bản-dành-cho-khán-giả) cho cả mở đầu và thân bài. Kiểm hai góc trên của khung hình trong MP4 trước khi giao.
 
 Phần quy trình biển sâu dưới đây áp dụng khi làm **Abyss Fieldnotes** trong `abyss-studio`. Trạng thái tập hiện hành nằm trong [checkpoint Abyss Fieldnotes](abyss-studio/production/channels/abyss-fieldnotes/CHECKPOINT.md).
 
@@ -73,3 +87,7 @@ Phần quy trình biển sâu dưới đây áp dụng khi làm **Abyss Fieldnot
 - Chỉ xuất mẫu ngắn mới để owner kiểm; giữ bản trước để đối chiếu. Không render toàn tập khi chưa được yêu cầu.
 - Muse mặc định dùng API cục bộ chạy nền. Cửa sổ Abyss riêng hiển thị tiến độ/job, trạng thái dịch vụ và preview; thu gọn xuống khay hệ thống vẫn tiếp tục công việc.
 - **Không tự mở Chrome để khởi động app, tạo video, kiểm trạng thái hoặc bảo trì phiên.** Không fallback âm thầm từ API sang browser. Nếu phiên API cần thao tác tài khoản, hiện trạng thái rõ trong Abyss và giữ receipt; chỉ mở luồng đăng nhập khi owner chủ động yêu cầu. Không đổi account/vùng/proxy, mua credit hoặc gửi lại job mơ hồ.
+
+## Một bản Abyss cho các phiên và các máy
+
+Đọc [bàn giao phiên bản app](APP_RELEASE.md) khi sửa mã chung hoặc cập nhật máy. Nhánh phát hành là `minhpark89/abyss-studio:main`. Trên PC nguồn, mọi phiên dùng `E:\YOUTUBE\abyss-studio` để chạy app, thư mục `abyss-studio-github` dùng để đóng gói. Trên máy nhận, dùng cùng một thư mục clone cho tất cả kênh. GitHub phân phối mã và mẫu khởi tạo. Mỗi terminal mở `abyss-studio/Open-Channel.ps1 <slug>` và ghi checkpoint, hàng đợi, bản duyệt, biên nhận vào đúng kênh. Gán một PC phụ trách ghi cho từng kênh. Khi đổi PC, bàn giao checkpoint và media của kênh riêng. Phiên phát hành kiểm mã đang chạy, giữ dữ liệu vận hành và thông tin đăng nhập trên PC, cập nhật APP_RELEASE.md và đối chiếu tag trước khi bàn giao.

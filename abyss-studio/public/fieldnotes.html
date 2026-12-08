@@ -2,24 +2,31 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b171c"><link rel="icon" href="data:,">
+  <meta name="theme-color" content="#0b171c"><link rel="icon" type="image/svg+xml" href="/ui-icons.svg">
   <title>Abyss Fieldnotes · Đăng &amp; hiệu suất</title>
   <link rel="stylesheet" href="/fieldnotes.css">
+  <link rel="stylesheet" href="/app-controls.css">
 </head>
 <body>
 <div id="posting-app" hidden>
-<header><div class="wrap bar"><a href="/#channels">← Abyss Studio</a><nav aria-label="Đi đến"><a href="?panel=youtube">Quản lý kênh YouTube</a><a href="#episodes">Tập phim</a><a href="#metrics">Hiệu suất theo tập</a><a href="#tasks">Công việc</a></nav></div></header>
+<header><div class="wrap bar"><a class="suite-brand" href="/?workspace=abyss-fieldnotes#channels"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#brand"></use></svg><span>Abyss <b>Studio</b></span></a><nav aria-label="Đi đến"><a href="/control-room?channel=abyss-fieldnotes">Trung tâm theo dõi</a><a href="?panel=youtube">Quản lý kênh YouTube</a><a href="#episodes">Tập phim</a><a href="#metrics">Hiệu suất theo tập</a><a href="#tasks">Công việc</a></nav></div></header>
 <main class="wrap">
   <div class="section-head"><div><p class="kicker">ABYSS FIELDNOTES</p><h1>Đăng &amp; hiệu suất</h1><p id="summary">Đang đọc checkpoint của kênh…</p></div>
   <div class="sync"><button id="refresh">Đồng bộ YouTube</button><small id="feed-at"></small></div></div>
   <p id="connection" role="status"></p>
   <div class="layout">
-    <section id="episodes" aria-label="Chọn tập"><h2>Tập phim</h2><div id="shelf"></div></section>
+    <section id="episodes" aria-label="Chọn tập"><h2>Chọn video</h2><input type="search" id="release-search" aria-label="Tìm theo tên phim, seri hoặc mã tập" placeholder="Tìm theo tên phim, seri, mã tập…"><div id="shelf"></div></section>
     <section id="selected" class="card" aria-labelledby="release-title">
-      <div class="release-head"><div><p id="episode-meta" class="kicker"></p><h2 id="release-title">Đang tải…</h2><p id="release-status"></p></div><a id="art" hidden download><img id="poster" alt="Thumbnail mặc định của tập"></a></div>
+      <div class="release-head"><div><p id="episode-meta" class="kicker"></p><h2 id="release-title">Đang tải…</h2><p id="release-status"></p></div></div>
+      <div id="release-files" hidden>
+        <div id="file-choices" aria-label="Chọn tệp đăng"></div>
+        <img id="file-preview" hidden alt="">
+        <div class="actions"><strong id="file-name"></strong><button id="file-reveal" type="button">Mở thư mục</button><button id="file-copy" type="button">Chép đường dẫn</button><a id="file-download" download>Tải tệp</a></div>
+      </div>
       <div id="media" class="actions"></div>
       <div id="copy-kit" hidden>
         <div class="label-row"><label for="post-title">Title · en-US</label><button data-copy="post-title">Chép title</button></div><input id="post-title" readonly>
+        <details id="alternate-title" hidden><summary>Tiêu đề B để thử sau</summary><div class="label-row"><label for="title-b">Tiêu đề B · en-US</label><button data-copy="title-b">Chép tiêu đề B</button></div><input id="title-b" readonly></details>
         <div class="label-row"><label for="post-description">Description · en-US</label><button data-copy="post-description">Chép description</button></div><textarea id="post-description" rows="6" readonly></textarea>
       </div>
       <p id="kit-message" role="status"></p>
@@ -46,7 +53,7 @@
 </main></div>
 
 <div id="manager-app" hidden>
-  <header id="manager-bar"><nav class="yt-shell" aria-label="Điều hướng Studio"><a href="/#channels">← Abyss Studio</a><a href="/fieldnotes">Đăng &amp; hiệu suất theo tập</a></nav></header>
+  <header id="manager-bar"><nav class="yt-shell" aria-label="Điều hướng Studio"><a class="suite-brand" id="yt-suite-board" href="/#channels"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#brand"></use></svg><span>Abyss <b>Studio</b></span></a><a id="yt-suite-monitor" href="/control-room">Trung tâm theo dõi</a><a href="/fieldnotes">Đăng &amp; hiệu suất theo tập</a></nav></header>
   <main id="youtube" class="yt-shell">
     <div class="yt-heading"><h1>Quản lý kênh YouTube</h1><button id="yt-sync" disabled>Đồng bộ số liệu</button></div>
     <div class="yt-toolbar">
@@ -57,10 +64,14 @@
       <div><strong id="yt-account"></strong><p id="yt-guidance"></p></div>
       <button type="button" class="primary" id="yt-next" hidden></button>
       <div id="yt-wait-actions" class="actions" hidden>
-        <button type="button" id="yt-retry">Mở lại Google</button><button type="button" id="yt-cancel">Hủy chờ</button>
+        <label>Liên kết cấp quyền <input type="text" id="yt-consent-url" readonly spellcheck="false"></label>
+        <button type="button" id="yt-copy-url">Chép liên kết Google</button>
+        <a id="yt-open-url" rel="noreferrer">Mở trong tab này</a>
+        <button type="button" id="yt-retry">Tạo liên kết mới</button><button type="button" id="yt-cancel">Hủy chờ</button>
       </div>
     </div>
-    <p id="yt-status" role="status"></p>
+    <p id="yt-status" role="status"></p><a id="yt-back-channel" hidden>Trở về tổng quan kênh →</a>
+    <form id="yt-google-return" hidden></form>
     <section id="yt-overview" aria-label="Tổng quan số liệu">
       <div class="yt-report-head"><p id="yt-period">Đang đọc báo cáo…</p>
         <label>Ngày báo cáo <select id="yt-day"><option value="latest">Mới nhất</option></select></label></div>
@@ -105,6 +116,11 @@
     document.getElementById(manager ? 'manager-app' : 'posting-app').hidden = false;
     if (manager) {
       document.title = 'Quản lý kênh YouTube · Abyss Studio';
+      const workspace=new URLSearchParams(location.search).get('workspace');
+      if(workspace){
+        document.getElementById('yt-suite-board').href='/?workspace='+encodeURIComponent(workspace)+'#channels';
+        document.getElementById('yt-suite-monitor').href='/control-room?channel='+encodeURIComponent(workspace)+'#analytics';
+      }
       import('/youtube-panel.js');
     } else {
       addEventListener('hashchange', () => { if (legacyReport()) location.replace('?panel=youtube' + location.hash); });

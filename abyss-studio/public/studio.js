@@ -1,11 +1,10 @@
 import {initMuse,updateMuseOverview} from './muse.js';
-import {showFlatLab} from './lab.js';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?new Date(v).toLocaleString('vi-VN'):'Chưa có';
 let data=null,notice=()=>{},uploadID='',uploadURL='',backendAt=0,detailURL='';
 const isPublished=ep=>['published','public_verified'].includes(ep.publication?.status);
-const statusLabel=ep=>isPublished(ep)?'Đã đăng':/^accepted/.test(ep.build?.owner_acceptance||'')?'Đã chốt bản hiện tại':ep.id===data?.active_episode?'Đang thực hiện':'Chờ nghiên cứu';
+const statusLabel=ep=>isPublished(ep)?'Đã đăng':ep.publication?.status==='owner_reported_scheduled'?'Chủ kênh đã lên lịch':/^accepted/.test(ep.build?.owner_acceptance||'')?'Đã chốt bản hiện tại':ep.id===data?.active_episode?'Đang thực hiện':'Chờ nghiên cứu';
 const stageLabel={C0_brief:'Đề cương',C1_facts:'Nguồn & facts',C2_script:'Kịch bản',C3_storyboard:'Phân cảnh',C4_preflight:'Chuẩn bị',C5_assets:'Tạo tài sản',C6_edit:'Dựng',C7_qc:'Kiểm thành phẩm',C8_delivery:'Bàn giao'};
 function episodes(){
  if(!data)return;
@@ -38,7 +37,7 @@ export function updateStudio(snapshot,ep){
  const attention=data.attempts.filter(j=>j.category==='attention');
  $('#focus-strip').innerHTML=`<span class="focus-primary"><i class="local-dot"></i>${esc(ep.id)} · ${statusLabel(ep)}</span><button class="link-button" id="show-attention">${attention.length} cảnh cần đối chiếu <span>↗</span></button><a href="#episodes">Kế hoạch các tập <span>→</span></a>`;
  $('#show-attention').onclick=()=>{location.hash='assets';$('#show-history').checked=true;$('#filter-status').value='attention';$('#filter-status').dispatchEvent(new Event('change'));};
- $('#publication-label').textContent=published?'Đã đăng công khai':'Chưa đăng';
+ $('#publication-label').textContent=published?'Đã đăng công khai':ep.publication?.status==='owner_reported_scheduled'?'Đã lên lịch':'Chưa đăng';
  $('#publication-note').textContent=published?'Đã xác minh':accepted?'Nội dung đăng sẵn sàng':'Đang sản xuất';
  if(accepted){$('#build-status').textContent='Đã chốt · '+(ep.build.version||'').replace('revision-','');$('#next-title').textContent='Nội dung đăng đã sẵn sàng';$('#review-kind').textContent='Bản hiện tại đã được chốt · cải thiện hình giải thích từ tập sau.';}
  if(!ep.build){
@@ -49,8 +48,6 @@ export function updateStudio(snapshot,ep){
   $('#revision-tasks').innerHTML=Object.entries(ep.gates||{}).slice(0,4).map(([key,value],i)=>`<div class="task ${value.status==='passed'?'done':''}"><span class="task-number">${value.status==='passed'?'✓':i+1}</span><div>${esc(stageLabel[key]||key)}<small>${value.status==='passed'?'Đã kiểm':'Chưa hoàn tất'}</small></div></div>`).join('');
   if(published&&ep.publication.url)$('#next-action').innerHTML='<a target="_blank" rel="noopener" href="'+esc(ep.publication.url)+'">Mở tập trên YouTube ↗</a>';
  }
- const acceptedActive=/^accepted/.test(data.episode.build?.owner_acceptance||'');
- if(acceptedActive){$('#prepare-job').disabled=true;$('#run-job').disabled=true;$('#run-note').textContent='D002 đã chốt. Chuẩn bị kế hoạch D003 sau C1–C4; các lượt D002 giữ để xem và đối chiếu.';}
  $('#approved-count').textContent=data.attempts.filter(j=>j.clip&&j.visual_qa==='passed').length;
  const filter=$('#filter-episode'),old=filter.value;
  filter.innerHTML='<option value="">Tất cả tập</option>'+[...new Set(data.attempts.map(j=>j.episode))].map(id=>`<option>${esc(id)}</option>`).join('');filter.value=old;
@@ -78,7 +75,6 @@ async function detail(id){
 export function initStudio(showNotice){
  notice=showNotice;
  initMuse(showNotice);
- queueMicrotask(showFlatLab);
  for(const selector of ['#episode-search','#episode-filter'])$(selector).addEventListener(selector.includes('search')?'input':'change',episodes);
  $('#episode-board').addEventListener('click',event=>{const b=event.target.closest('[data-view-episode]');if(b){dispatchEvent(new CustomEvent('studio:episode',{detail:b.dataset.viewEpisode}));location.hash='overview';}});
  $('#jobs').addEventListener('click',event=>{const b=event.target.closest('[data-detail-id]');if(b)detail(b.dataset.detailId);});
@@ -89,5 +85,4 @@ export function initStudio(showNotice){
  const toolbar=document.createElement('a');toolbar.href='/api/studio/jobs.csv';toolbar.className='button quiet export-button';toolbar.textContent='Xuất CSV ↓';$('.list-toolbar').append(toolbar);
  const terminal=document.createElement('option');terminal.value='terminal';terminal.textContent='Dịch vụ từ chối';$('#filter-status').append(terminal);
  addEventListener('hashchange',()=>{if(location.hash==='#backend')backends();});
- $('#visual-lab').innerHTML='<div class="lab-grid"><section class="card"><video class="lab-video" controls playsinline preload="metadata" poster="/production/visual-lab/whale-bone-v1/first-look.png" src="/production/visual-lab/whale-bone-v1/whale-bone-explanation.mp4"></video><div class="actions"><a class="button" href="/production/visual-lab/whale-bone-v1/whale-bone-explanation.mp4" download>Tải mẫu MP4 ↓</a><a class="button quiet" href="/production/visual-lab/whale-bone-v1/index.html" target="_blank" rel="noopener">Mở mô hình 3D ↗</a></div></section><aside class="card"><p class="eyebrow">WHALE FALL · NGHIÊN CỨU HÌNH</p><h2>Điều gì còn nuôi sự sống?</h2><p class="muted">Cắt lớp xương → vật chất hữu cơ → năng lượng hóa học → vi sinh vật.</p><div class="task-list"><div class="task"><span class="task-number">01</span><div>Chủ thể có chiều sâu<small>Ánh sáng, bề mặt và cắt lớp</small></div></div><div class="task"><span class="task-number">02</span><div>Chuyển động có ý nghĩa<small>Năng lượng đi từ nguồn tới cộng đồng</small></div></div><div class="task"><span class="task-number">03</span><div>Chữ theo lời kể<small>Mỗi thời điểm một ý chính</small></div></div></div><p class="small muted">Mô hình giải thích, không theo tỷ lệ giải phẫu hoặc thời gian thực. Mẫu 42 giây có voice tổng hợp; chưa phải bản D003 hay xác nhận mỹ thuật của chủ kênh.</p><a class="text-link" href="https://oceanservice.noaa.gov/facts/whale-fall.html" target="_blank" rel="noopener">Nguồn khoa học · NOAA ↗</a></aside></div>';
 }

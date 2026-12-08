@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102824"><link rel="icon" type="image/svg+xml" href="/ui-icons.svg"><link rel="stylesheet" href="/control-room.css"><title>Trung tâm theo dõi · Abyss Studio</title><link rel="stylesheet" href="/app-controls.css"></head>
+<body>
+<header class="app-bar"><a class="app-brand" data-board-link href="/#channels" aria-label="Abyss Studio"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#brand"></use></svg><span>Abyss <b>Studio</b></span></a><div class="workspace-switch nav-pills" role="navigation" aria-label="Không gian làm việc"><a class="nav-link" data-board-link href="/#channels"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dashboard"></use></svg><span>Quản lý công việc</span></a><a class="nav-link active" href="/control-room" aria-current="page"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#monitor"></use></svg><span>Theo dõi kênh</span></a></div><div class="app-actions"><span class="signal" id="signal" role="status">Đang kết nối</span><a class="app-icon-btn" data-youtube-settings href="#analytics" title="Cài đặt kết nối YouTube" aria-label="Cài đặt kết nối YouTube"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#sliders"></use></svg></a></div><button type="button" id="monitor-menu" aria-controls="monitor-nav" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#menu"></use></svg> Menu</button></header>
+<div class="shell"><aside><label for="channel">Không gian kênh</label><select id="channel" aria-label="Chọn kênh"></select>
+<nav id="monitor-nav" aria-label="Điều hướng theo dõi"><a href="#overview" data-view="overview"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dashboard"></use></svg>Tổng quan</a><a href="#analytics" data-view="analytics"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#monitor"></use></svg>Phân tích YouTube</a><a href="#library" data-view="library"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#library"></use></svg>Kho video</a><a href="#posting" data-view="posting"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#posting"></use></svg>Gói đăng tay</a><a href="#pipeline" data-view="pipeline"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#pipeline"></use></svg>Tiến độ sản xuất</a><a href="#radar" data-view="radar"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#radar"></use></svg>Radar niche</a><a href="#plan" id="plan-nav" data-view="plan"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#plan"></use></svg>Kế hoạch hằng ngày</a><a href="#chrome" data-view="chrome"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#chrome"></use></svg>Chrome &amp; proxy</a></nav>
+<div class="side-bottom"><a data-youtube-settings href="#analytics">Kết nối YouTube ↗</a><a href="/fieldnotes" id="posting-tools">Gói đăng &amp; mốc đo ↗</a></div></aside>
+<main><div class="heading"><div><p id="channel-name" class="overline">ABYSS STUDIO</p><h1 id="heading">Tổng quan kênh</h1></div><button id="sync" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#refresh"></use></svg><span>Đồng bộ nguồn</span></button></div>
+<p id="notice" role="status" hidden></p>
+<div id="google-recovery" hidden>
+  <button type="button" data-consent-copy>Chép liên kết Google</button>
+  <div data-consent-box hidden><label>Liên kết cấp quyền <input type="text" readonly spellcheck="false"></label></div>
+  <span data-consent-status role="status" aria-live="polite"></span> <a class="text-link" data-settings>Đến cài đặt kết nối →</a> · <a class="text-link" href="#chrome">Chọn hồ sơ Chrome →</a>
+  <form data-google-return></form>
+  <details><summary>Hướng dẫn đồng bộ</summary><ol>
+    <li>Bấm <strong>Chép liên kết Google</strong>, dán vào thanh địa chỉ của Chrome đang dùng cho kênh rồi chọn tài khoản quản lý <strong data-account></strong> trên Google.</li>
+    <li>Cho phép đọc dữ liệu YouTube. App sẽ bắt đầu đồng bộ báo cáo sau khi bạn xác nhận.</li>
+    <li>Nếu Chrome dừng ở địa chỉ 127.0.0.1, chép toàn bộ thanh địa chỉ, dán vào ô <strong>Liên kết Google trả về</strong> trong app rồi bấm <strong>Hoàn tất kết nối</strong>.</li>
+  </ol><button type="button" data-close-guide>Đóng hướng dẫn</button></details>
+</div>
+<dialog id="media-review" aria-labelledby="media-title">
+  <h2 id="media-title">Dung lượng bản đăng</h2><p id="media-scope"></p>
+  <p id="media-state" role="status"></p><pre id="media-files"></pre>
+  <button id="media-close" type="button">Đóng</button>
+  <button id="media-retire" type="button" hidden>Xóa MP4 đã liệt kê khỏi ổ đĩa</button>
+</dialog>
+<details class="channel-links"><summary>Liên kết của kênh <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#chevron"></use></svg></summary><div><a class="text-link" id="channel-window" target="_blank" rel="noopener" hidden>Mở kênh trong cửa sổ riêng ↗</a>
+  <a class="text-link" id="channel-analytics" target="_blank" rel="noopener noreferrer" hidden>Analytics của kênh trên YouTube Studio ↗</a>
+  <button type="button" id="channel-studio" hidden>Mở Studio bằng hồ sơ Chrome của kênh</button></div></details>
+<section id="chrome" hidden>
+  <article class="card"><div class="card-head"><h2>Hồ sơ theo kênh</h2><button type="button" id="chrome-add-proxy" aria-controls="chrome-network" disabled>Thêm proxy</button></div><div class="chrome-table"><table><thead><tr><th>Kênh</th><th>Hồ sơ Chrome</th><th>Mạng / proxy</th></tr></thead><tbody id="chrome-bindings"></tbody></table></div></article>
+  <article class="card"><h2 id="chrome-identity">Cấu hình kênh</h2>
+  <div class="chrome-fields"><label>Loại hồ sơ<select id="chrome-mode"><option value="existing">Hồ sơ Chrome đang dùng trên PC</option><option value="dedicated">Hồ sơ Chrome riêng của kênh</option></select></label>
+  <label id="chrome-personal">Hồ sơ trên PC<select id="chrome-profile"></select></label>
+  <div id="chrome-pc-network"><span id="chrome-connection" role="status"></span> <button type="button" id="chrome-extension">Cài tiện ích cho hồ sơ</button>
+  <div id="chrome-install" hidden><p>Trong <b id="chrome-install-name"></b>, mở <code>chrome://extensions</code>, bật <b>Chế độ dành cho nhà phát triển</b>, chọn <b>Tải tiện ích đã giải nén</b> rồi dán đường dẫn bên dưới.</p>
+  <label>Thư mục tiện ích của hồ sơ<input id="chrome-extension-path" readonly></label><button type="button" id="chrome-copy-path">Chép đường dẫn</button></div></div>
+  <div id="chrome-network" hidden>
+    <label id="chrome-reuse-field" hidden>Dùng lại proxy đã lưu<select id="chrome-reuse"></select></label>
+    <label for="chrome-proxy" id="chrome-proxy-label">Proxy</label>
+    <div class="proxy-entry"><input id="chrome-proxy" type="password" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="http://user:password@host:port" aria-describedby="chrome-proxy-help"><button type="button" id="chrome-visibility" aria-label="Hiện địa chỉ proxy" aria-pressed="false">Hiện</button></div>
+    <small id="chrome-proxy-help">Dán cả địa chỉ HTTP hoặc HTTPS có tài khoản. Với SOCKS5, nhập máy và cổng.</small>
+    <div class="proxy-options"><label>Màu nhận diện<select id="chrome-color"><option value="teal">Xanh ngọc</option><option value="blue">Xanh lam</option><option value="violet">Tím</option><option value="amber">Hổ phách</option><option value="rose">Hồng</option></select></label>
+    <span id="chrome-key-state" class="proxy-tag" hidden></span><button type="button" id="chrome-clear-proxy">Bỏ proxy</button><button type="button" id="chrome-save-network" hidden>Lưu proxy</button></div>
+    <small id="chrome-dedicated-help">Để trống để dùng mạng mặc định. Sau khi đổi địa chỉ hoặc tài khoản proxy, đóng Chrome riêng của kênh rồi mở lại từ Abyss.</small></div></div>
+  <p class="chrome-actions"><button id="chrome-save" disabled>Lưu cấu hình</button><button id="chrome-studio" disabled>Mở YouTube Studio</button><button id="chrome-google" disabled>Cấp quyền trong hồ sơ này</button><button id="chrome-reload">Tải lại cấu hình</button></p>
+  <p id="chrome-message" role="status"></p></article>
+  <details class="card" id="chrome-consent"><summary>Kết nối Google <span id="chrome-auth-state"></span></summary><p>Dán liên kết vào thanh địa chỉ của hồ sơ đang quản lý kênh. Khi xác nhận xong, app dùng quyền đọc để đồng bộ số liệu.</p><button type="button" data-google-here>Tiếp tục với Google trong tab này</button> <button type="button" data-consent-copy>Chép liên kết Google</button>
+  <div data-consent-box hidden><label>Liên kết cấp quyền <input type="text" readonly spellcheck="false"></label></div>
+  <span data-consent-status role="status" aria-live="polite"></span><form data-google-return></form></details>
+</section>
+<section id="analytics" hidden>
+  <article class="card"><h2 id="analytics-state">Kết nối YouTube</h2><p id="analytics-hint" class="sub"></p>
+    <form id="analytics-identify" hidden>
+      <label for="analytics-id">Mã kênh hoặc liên kết kênh từ YouTube Studio</label>
+      <div class="analytics-actions"><input id="analytics-id" required autocomplete="off" spellcheck="false" list="analytics-accounts" placeholder="UC… hoặc https://studio.youtube.com/channel/UC…"><datalist id="analytics-accounts"></datalist>
+      <button type="submit">Kết nối kênh này</button></div>
+    </form>
+    <div id="analytics-consent" hidden>
+      <p id="analytics-target"></p><button type="button" data-consent-copy>Chép liên kết Google</button>
+      <div data-consent-box hidden><label>Liên kết cấp quyền <input type="text" readonly spellcheck="false"></label></div>
+      <span data-consent-status role="status"></span><form data-google-return></form>
+    </div>
+    <div class="analytics-actions"><a class="text-link" id="analytics-report" hidden>Xem báo cáo chi tiết →</a><button type="button" id="analytics-change" hidden>Đổi mã kênh</button><button type="button" id="analytics-public" hidden>Đọc dữ liệu công khai</button><button type="button" id="analytics-retry" hidden>Thử gắn lại</button></div>
+    <p id="analytics-feedback" role="status"></p>
+  </article>
+  <article class="card" id="analytics-period" hidden><h2>Hiệu suất trong kỳ</h2><p class="sub" id="analytics-dates"></p><div id="analytics-metrics" class="kpis"></div></article>
+</section>
+<section id="overview"><div id="kpis" class="kpis"></div><div class="overview-grid"><article class="card feature" id="feature"></article><article class="card" id="performance"></article></div>
+<div class="card"><div class="card-head"><h2>Nội dung gần đây</h2><a href="#library">Mở kho video →</a></div><div id="recent"></div></div></section>
+<section id="plan" hidden>
+  <div id="workplan" hidden>
+    <div class="workplan-tools"><span id="wp-niche"></span><div><button id="wp-jump-video" type="button">Đến kế hoạch video dài ↓</button> <a class="text-link" data-board-link href="/#channels">Quản lý kênh và niche →</a></div></div>
+    <p id="wp-message" role="status"></p>
+    <div class="workplan-grid">
+      <div class="workplan-column">
+        <article class="card">
+          <div class="workplan-head"><h2>Việc trong ngày</h2><div class="workplan-date">
+            <input id="wp-date" type="date" aria-label="Ngày theo dõi"><button id="wp-today" type="button">Hôm nay</button>
+          </div></div>
+          <p class="sub" id="wp-progress"></p>
+          <div id="wp-daily-checks"></div>
+          <div id="wp-bridges"></div>
+          <h3 class="workplan-subhead">Mốc đo theo giờ Việt Nam</h3><div id="wp-due"></div>
+          <form id="wp-day-note" class="workplan-note">
+            <label for="wp-day-text">Quyết định hôm nay</label>
+            <textarea id="wp-day-text" maxlength="1200" rows="2" placeholder="Tập nào, số liệu nào và bạn sẽ đổi điều gì?"></textarea>
+            <button type="submit">Lưu ghi chú ngày</button>
+          </form>
+        </article>
+        <article class="card" id="wp-videos">
+          <div class="workplan-head"><h2>Kế hoạch từng video dài</h2><span class="sub" id="wp-video-count"></span></div>
+          <label class="workplan-field" for="wp-project">Video đang thực hiện<select id="wp-project"></select></label>
+          <details id="wp-add"><summary>Thêm video dài</summary><form id="wp-create" class="workplan-inline">
+            <label class="workplan-field">Tên dự kiến<input id="wp-new-title" maxlength="180" required></label><button type="submit">Thêm vào kế hoạch</button>
+          </form></details>
+          <div id="wp-project-body">
+            <a class="text-link" id="wp-posting" hidden>Lấy tệp đăng của video này →</a>
+            <p id="wp-context"></p><details id="wp-results"><summary>Số liệu của video dài này</summary><div id="wp-video-results"></div></details><div id="wp-video-checks"></div>
+            <details id="wp-link-details"><summary>Short dẫn sang video dài</summary>
+              <form id="wp-links"><div class="workplan-fields">
+                <label class="workplan-field">Video dài · URL hoặc ID<input id="wp-long" maxlength="300"></label>
+                <label class="workplan-field">Short · URL hoặc ID<input id="wp-short" maxlength="300"></label>
+              </div><button type="submit">Lưu cặp video</button></form>
+              <div id="wp-link-actions"></div>
+            </details>
+            <form id="wp-video-note" class="workplan-note">
+              <label for="wp-video-text">Điều sẽ thử trên video này</label>
+              <textarea id="wp-video-text" rows="2" maxlength="1200" placeholder="Ghi lời hứa trên bìa, mốc trả lời hoặc kết quả thử."></textarea>
+              <button type="submit">Lưu ghi chú video</button>
+            </form>
+          </div>
+        </article>
+      </div>
+      <div class="workplan-column">
+        <article class="card"><h2>Định hướng kênh</h2><p id="wp-strategy-copy"></p>
+          <details><summary>Sửa định hướng</summary><form id="wp-strategy" class="workplan-note">
+            <label for="wp-strategy-text">Khán giả, dòng video và nhịp đăng</label>
+            <textarea id="wp-strategy-text" rows="4" maxlength="1200"></textarea>
+            <button type="submit">Lưu định hướng kênh</button>
+          </form></details>
+        </article>
+        <article id="wp-earn" class="card">
+          <div class="workplan-head"><h2>Tiến độ kiếm tiền</h2><span class="sub" id="wp-earn-date"></span></div>
+          <p class="sub">Mốc xét chia sẻ doanh thu quảng cáo</p>
+          <div id="wp-counters"></div>
+          <p>Người xem từ Short sang xem video dài công khai có thể đóng góp vào mốc 4.000 giờ. Nhánh Shorts dùng lượt xem hợp lệ trong Shorts Feed.</p>
+          <a id="wp-open-earn" class="text-link" target="_blank" rel="noopener noreferrer">Mở Kiếm tiền trong Studio ↗</a>
+          <details id="wp-earn-details"><summary>Ghi số từ YouTube Studio → Kiếm tiền</summary>
+            <form id="wp-earn-form">
+              <label class="workplan-field">Người đăng ký<input name="subscribers" type="number" min="0" step="1"></label>
+              <label class="workplan-field">Giờ xem công khai hợp lệ · 12 tháng<input name="hours" type="number" min="0" step="1"></label>
+              <label class="workplan-field">Lượt xem Shorts hợp lệ · 90 ngày<input name="shorts" type="number" min="0" step="1"></label>
+              <p class="sub">Để trống chỉ số Studio chưa hiển thị.</p><button type="submit">Lưu số Kiếm tiền</button>
+            </form>
+          </details>
+          <details id="wp-earn-history" hidden><summary>Các ngày đã ghi gần đây</summary><div id="wp-history-table" class="screen-table"></div></details>
+          <details><summary>Mốc vào YPP sớm</summary><p>Ở nơi có YPP mở rộng, gồm Việt Nam, kênh cần 500 người đăng ký và 3 video công khai hợp lệ trong 90 ngày. Kênh cũng cần 3.000 giờ hợp lệ trong 12 tháng hoặc 3 triệu lượt Shorts hợp lệ trong 90 ngày. Mức này mở một số tính năng ủng hộ và mua sắm sau khi YouTube xét duyệt.</p>
+            <a class="text-link" href="https://support.google.com/youtube/answer/13429240?hl=vi" target="_blank" rel="noopener noreferrer">Chương trình mở rộng ↗</a>
+          </details>
+          <a class="text-link wp-source" href="https://support.google.com/youtube/answer/72851?hl=vi" target="_blank" rel="noopener noreferrer">Điều kiện và cách tính của YouTube ↗</a>
+        </article>
+        <article class="card"><h2>Chọn việc cần sửa</h2><dl class="workplan-decisions">
+          <dt>Được hiển thị nhưng ít người bấm</dt><dd>So CTR ở cùng nguồn và cùng tuổi video. Khi lượng hiển thị đủ để so, thử một thay đổi ở tựa hoặc bìa.</dd>
+          <dt>Người xem rời trong 30 giây đầu</dt><dd>Kiểm xem hình hứa trên bìa xuất hiện lúc nào. Đưa bằng chứng hoặc xung đột đầu tiên lên sớm hơn trong tập kế.</dd>
+          <dt>Short có lượt xem nhưng phim dài ít phút xem</dt><dd>Kiểm nút Related video trên điện thoại, câu dẫn cuối Short và phút xem theo nguồn của phim dài. Chỉ ghi lượt đến từ riêng Short khi Studio xác định được nguồn.</dd>
+        </dl></article>
+      </div>
+    </div>
+  </div>
+  <details id="plan-report" hidden><summary>Số liệu theo tập và bảng vận hành</summary><div id="plan-content"></div></details>
+</section>
+<section id="posting" hidden>
+  <article class="card">
+    <label for="post-episode">Chọn tập</label>
+    <select id="post-episode"></select>
+    <p id="post-empty" class="sub" role="status"></p>
+    <div id="post-content" hidden>
+      <a id="post-existing" class="text-link" hidden>Mở gói đăng của tập →</a>
+      <div id="post-package" hidden>
+        <div class="post-copy"><label for="post-title">Tiêu đề YouTube</label><button type="button" data-copy="post-title">Chép tiêu đề</button></div>
+        <input id="post-title" readonly>
+        <div class="post-copy"><label for="post-description">Mô tả YouTube</label><button type="button" data-copy="post-description">Chép mô tả</button></div>
+        <textarea id="post-description" rows="8" readonly></textarea>
+        <div id="post-tags-row" hidden>
+          <div class="post-copy"><label for="post-tags">Tags của video</label><button type="button" data-copy="post-tags">Chép tags</button></div>
+          <textarea id="post-tags" rows="3" readonly></textarea>
+        </div>
+        <div id="post-files"></div>
+        <div id="post-covers"></div>
+      </div>
+    </div>
+    <p id="post-feedback" role="status"></p>
+  </article>
+</section>
+<section id="library" hidden><div class="card"><div class="card-head"><h2>Danh sách video</h2><span id="row-count" class="sub"></span></div><div class="filters"><input id="search" type="search" placeholder="Tìm theo tiêu đề, mã tập…" aria-label="Tìm video"><select id="status" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option><option value="public">Công khai</option><option value="scheduled">Đã lên lịch</option><option value="private">Riêng tư</option><option value="unlisted">Không công khai</option><option value="local">Trong xưởng</option><option value="archived">Lịch sử feed</option></select></div><div id="videos"></div></div></section>
+<section id="pipeline" hidden>
+  <div class="overview-grid"><article class="card"><div class="card-head"><h2>Tập hiện hành</h2><a data-board-link href="/#channels">Bảng công việc →</a></div><div id="progress"></div></article>
+  <article class="card"><div class="card-head"><h2>Hàng đợi sản xuất</h2><span class="sub" id="queue-count"></span></div><div id="queue"></div><details id="queue-more" hidden><summary></summary><div></div></details></article></div>
+  <details class="card pipeline-extra"><summary>Mốc đo sau công khai</summary><div id="track"></div></details>
+  <details class="card pipeline-extra"><summary>Lịch chạy trên máy</summary><div id="automation"></div></details></section>
+<section id="radar" hidden><div class="radar-control"><label for="radar-scope">Bộ khảo sát</label><select id="radar-scope"><option value="cadence">Niche mới · đối chiếu tám tuần</option><option value="cross">Niche ngoài Abyss · nhịp đăng gần đây</option><option value="abyss">Chủ đề liên quan đến Abyss</option></select></div><details class="radar-method"><summary id="method-summary">Phạm vi khảo sát</summary><p class="intro" id="method"></p></details><div id="picks" class="picks"></div><div id="evidence" class="card"></div></section>
+<footer id="fresh"></footer></main></div><script src="/control-room.js" type="module"></script></body></html>

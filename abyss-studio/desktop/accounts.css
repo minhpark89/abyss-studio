@@ -1,0 +1,12 @@
+﻿#account-window{width:min(52rem,100%);box-sizing:border-box;margin:0 auto;padding:24px;min-height:100vh}
+#account-window h1{margin:0 0 16px;font-size:26px}
+#account-window nav{display:flex;margin:0 0 14px;padding:0}
+#account-window .api-account{margin:10px 0;padding:16px 20px;display:block}
+#account-window .section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#account-window .section-heading h3{margin:0;overflow-wrap:anywhere}
+#account-window .account-controls{margin-top:10px;padding-top:10px}
+#account-result{position:sticky;top:4px;z-index:1;color:var(--text);background:#213139;border-radius:4px}
+#account-result:not(:empty){padding:8px 12px}
+#account-window .account-onboard{padding:14px 18px}
+#account-window [hidden]{display:none}
+#muse-session-edit .form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}

@@ -1,10 +1,10 @@
-import {renderActions} from '/render-file.js';
+import {packagedSeries} from '/render-file.js';
 const el = id => document.getElementById(id);
 const write = (id,value) => {el(id).textContent = value;};
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => v == null ? '—' : v.toLocaleString('vi-VN');
 const date = v => new Date(v).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'});
-const clock = s => Math.floor(s/60) + ':' + String(Math.floor(s%60)).padStart(2,'0');
+const clock = s => Math.floor(Math.round(s)/60) + ':' + String(Math.round(s)%60).padStart(2,'0');
 const stages = {done:'Hoàn thành',doing:'Đang làm',todo:'Cần làm',review:'Chờ duyệt'};
 const periods = {'24h':'24 giờ','48h':'48 giờ','7d':'7 ngày'};
 const fields = ['views','impressions','ctr','seconds','retention'];
@@ -23,12 +23,14 @@ async function api(route,body) {
   return value;
 }
 function shelf() {
-  const rows = [...data.episodes].reverse();
-  const html = rows.map(ep=>'<button class="episode" data-id="'+ep.id+'" aria-pressed="'+(ep.id===current)+'"><strong>'+ep.id+'</strong><span>'+esc(ep.title)+'</span><small>'+status(ep)+'</small></button>').join('');
+  const fold = value => value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d').replace(/(\d),(?=\d)/g,'$1');
+  const query = fold(el('release-search').value.trim());
+  const rows = [...data.episodes].reverse().filter(ep => fold([ep.id,ep.label,ep.title].join(' ')).includes(query));
+  const html = rows.map(ep=>'<button class="episode" data-id="'+esc(ep.id)+'" aria-pressed="'+(ep.id===current)+'"><strong>'+esc(ep.id)+'</strong><span>'+esc(ep.label || ep.title)+'</span><small>'+status(ep)+'</small></button>').join('') || '<p>Không tìm thấy video.</p>';
   if (el('shelf').innerHTML !== html) el('shelf').innerHTML = html;
 }
 function assetLink(label,file) {
-  if (!file || !/^production\/episodes\/D\d{3}\/(?:[\w.-]+\/)*[\w.-]+$/.test(file)) return;
+  if (!file || !/^production\/(?:episodes\/(?:D\d{3}|S\d{2}E\d{2})|visual-lab\/[\w-]+)\/(?:[\w-]+\/)*[\w.-]+$/.test(file)) return;
   const link = document.createElement('a');
   link.href = '/'+file;
   link.textContent = label;
@@ -36,38 +38,100 @@ function assetLink(label,file) {
   else link.download = '';
   el('media').append(link);
 }
+let chosenFile=null;
+const parentDir=file=>file.slice(0,file.lastIndexOf('/')+1);
+const basename=file=>file.slice(file.lastIndexOf('/')+1);
+function showFiles(items,master){
+  const choices=el('file-choices');
+  const wanted=new URL(location.href).searchParams.get('file');
+  let active;
+  choices.replaceChildren();chosenFile=null;
+  el('release-files').hidden=!items.length;
+  for(const item of items){
+    const btn=document.createElement('button');
+    btn.type='button';btn.textContent=item.label;
+    function select(){
+      chosenFile={...item,master};
+      for(const option of choices.children)option.setAttribute('aria-pressed',String(option===btn));
+      const preview=el('file-preview');preview.hidden=!item.image;
+      if(item.image){preview.src='/'+item.path;preview.alt=item.label+' · '+basename(item.path);}else preview.removeAttribute('src');
+      el('file-download').href='/'+item.path;el('file-download').download=basename(item.path);
+      write('file-name',basename(item.path));write('kit-message','');
+    }
+    btn.onclick=()=>{
+      select();
+      const url=new URL(location.href);
+      url.searchParams.set('episode',current);
+      url.searchParams.set('file',basename(item.path));
+      history.replaceState(null,'',url);
+    };
+    if(!active || basename(item.path)===wanted)active=select;
+    choices.append(btn);
+  }
+  active?.();
+}
+async function fileAction(action){
+  const chosen=chosenFile;if(!chosen)return;
+  const {path,master}=chosen;
+  try{
+    let result;
+    try{result=await api('render-file',{file:'/'+path,action});}
+    catch(error){
+      // Older desktop services can reveal the MP4 in this same package directory.
+      if(!/Đường dẫn MP4 không hợp lệ/i.test(error.message) || !master || path===master || parentDir(path)!==parentDir(master))throw error;
+      const sibling=await api('render-file',{file:'/'+master,action:action==='path'?'path':'reveal'});
+      result={path:sibling.path.replace(/[^\\/]+$/,()=>basename(path))};
+    }
+    if(chosen!==chosenFile)return;
+    if(action==='path'){
+      try{await navigator.clipboard.writeText(result.path);write('kit-message','Đã chép đường dẫn '+basename(path)+'.');}
+      catch{write('kit-message',result.path);}
+    }else write('kit-message','Đã mở thư mục chứa '+basename(path)+'.');
+  }catch(e){if(chosen===chosenFile)write('kit-message',e.message);}
+}
+el('file-reveal').onclick=()=>fileAction('reveal');
+el('file-copy').onclick=()=>fileAction('path');
 async function release() {
-  const ep = selected(), key = [ep.id,ep.packageKey,ep.url,ep.title,ep.master].join('|');
+  const ep = selected(), indexed=data.uploadFiles?.[ep.id];
+  const key = [ep.id,ep.packageKey,ep.url,ep.title,ep.master,ep.ready,JSON.stringify(indexed)].join('|');
   if (kitKey === key) return;
   kitKey = key;
-  write('episode-meta',ep.id+(ep.duration?' · '+clock(ep.duration):''));
+  write('episode-meta',(ep.label || ep.id)+(ep.duration?' · '+clock(ep.duration):''));
   write('release-title',ep.title);
-  write('release-status',status(ep)+(ep.publishedAt?' · '+date(ep.publishedAt):''));
+  const archived=indexed?.archivedVideo;
+  write('release-status',status(ep)+(ep.publishedAt?' · '+date(ep.publishedAt):'')+(archived?' · Đã dọn MP4 cục bộ':''));
   el('media').replaceChildren();
-  el('art').hidden = el('copy-kit').hidden = true;
-  assetLink('Tải MP4',ep.master);
-  if(ep.master) el('media').append(renderActions('/'+ep.master,m=>write('kit-message',m)));
-  assetLink('Phòng xem ↗',ep.review);
-  if (ep.url) {
+  const localFile = archived ? null : ep.localMaster || ep.master;
+  const files=localFile?[{label:'Video MP4',path:localFile}]:[];
+  showFiles(files,localFile);
+  el('copy-kit').hidden=true;
+  el('alternate-title').open=false;
+  el('alternate-title').hidden=!indexed?.titleB;
+  el('title-b').value=indexed?.titleB || '';
+  if(!archived)assetLink('Phòng xem ↗',ep.review);
+  if(ep.id==='D010')assetLink('Gói 3 Short', 'production/episodes/D010/second-fish-short-v1/delivery/shorts-2026-11-29.html');
+  const watchUrl=archived?'https://www.youtube.com/watch?v='+archived:ep.url;
+  if (watchUrl) {
     const link = document.createElement('a');
-    link.textContent = 'Xem trên YouTube ↗'; link.href = ep.url; link.target='_blank';link.rel='noopener'; el('media').append(link);
+    link.textContent = 'Xem trên YouTube ↗'; link.href = watchUrl; link.target='_blank';link.rel='noopener'; el('media').append(link);
   }
-  const id = ep.url && new URL(ep.url).searchParams.get('v');
+  const id = watchUrl && new URL(watchUrl).searchParams.get('v');
   el('studio-link').href = id ? 'https://studio.youtube.com/video/'+encodeURIComponent(id)+'/analytics/tab-overview' : 'https://studio.youtube.com/';
   write('kit-message',ep.hasPackage?'':'Tập này chưa có gói nội dung đăng trong sổ bàn giao.');
   if (!ep.hasPackage) return;
   try {
-    const pack = await api('upload/'+ep.id);
+    const pack = ep.pack || await api('upload/'+ep.id);
     if (kitKey !== key) return;
     el('post-title').value = pack.title;
     el('post-description').value = pack.description || '';
     el('copy-kit').hidden = false;
     const thumbs = pack.thumbnails || [];
-    thumbs.forEach((t,i)=>assetLink('Thumbnail '+String.fromCharCode(65+i),t.path));
-    if (thumbs[0]?.path) {
-      el('poster').src = '/'+thumbs[0].path;
-      el('art').href = el('poster').src; el('art').hidden = false;
+    for(const [i,t] of thumbs.entries()){
+      const path=indexed?.thumbnails[t.path] || t.path;
+      files.push({label:'Thumbnail '+String.fromCharCode(65+i),path,image:true});
     }
+    if(indexed?.captions)files.push({label:'Phụ đề EN',path:indexed.captions});
+    showFiles(files,localFile);
   } catch (e) {if (kitKey===key){write('kit-message',e.message);kitKey=null;}}
 }
 function medianPeer(field) {
@@ -92,6 +156,7 @@ function insight() {
 }
 function metrics() {
   const ep = selected();
+  el('editor').hidden = !!ep.pack && !ep.published;
   write('metric-episode',ep.id);
   const history = ep.history.slice(-5).reverse();
   el('views').innerHTML = history.length ? history.map(p=>'<p><b>'+num(p.views)+'</b> · '+date(p.at)+' <small>'+esc(p.source)+'</small></p>').join('') : 'Chờ số liệu lượt xem.';
@@ -108,7 +173,7 @@ function fillForm() {
 function draw(reset) {
   shelf();release();metrics();
   if (reset || !el('editor').open) fillForm();
-  write('summary',data.episodes.filter(e=>e.published).length+' tập đã đăng · '+data.episodes.filter(e=>e.ready && !e.published).length+' tập sẵn sàng đăng');
+  write('summary',data.episodes.filter(e=>e.published).length+' tập đã đăng · '+data.episodes.filter(e=>e.hasPackage && !e.published).length+' tập có gói đăng trong xưởng');
   write('feed-at',data.feedAt?'Feed YouTube · '+date(data.feedAt):'Chờ feed YouTube');
   write('checkpoint',data.checkpoint);write('next',data.next);
   el('task-list').innerHTML = data.tasks.map(t=>'<div class="task"><span>'+esc(t.title)+'</span><small class="'+(t.stage==='done'?'done':'')+'">'+esc(stages[t.stage])+' · '+date(t.updatedAt)+'</small></div>').join('');
@@ -118,29 +183,35 @@ async function refresh(force=false) {
   loading = true;el('refresh').disabled = true;
   try {
     const fresh = await api('fieldnotes'+(force?'/feed':''),force?{}:null);
+    const files=await fetch('/production/visual-lab/fieldnotes-upload-files.json',{cache:'no-cache'}).catch(()=>null);
+    fresh.uploadFiles=files?.ok?await files.json():data?.uploadFiles;
+    if (!fresh.episodes.some(ep=>ep.label)) {
+      for (const ep of await packagedSeries()) if (!fresh.episodes.some(row=>row.id===ep.id)) fresh.episodes.push(ep);
+    }
     const first = !data;
     data = fresh;
     if (!current) {
       const requested = new URL(location.href).searchParams.get('episode');
       const latest = [...data.episodes].reverse();
-      current = (data.episodes.find(e=>e.id===requested) || latest.find(e=>e.ready && !e.published) || latest.find(e=>e.hasPackage) || latest[0]).id;
+      current = (data.episodes.find(e=>e.id===requested) || latest.find(e=>e.label && e.hasPackage && !e.published) || latest.find(e=>e.ready && !e.published) || latest.find(e=>e.hasPackage) || latest[0]).id;
     }
     draw(first);
     write('connection',data.feedError || '');
   } catch (e) {write('connection','Chưa đồng bộ được bảng. '+e.message);}
   finally {loading=false;el('refresh').disabled=false;}
 }
+el('release-search').oninput = () => {if(data)shelf();};
 el('shelf').onclick = event => {
   const id = event.target.closest('button')?.dataset.id;
   if (!id || id===current) return;
   current=id;el('editor').open=false;write('saved','');
-  const url=new URL(location.href);url.searchParams.set('episode',id);history.replaceState(null,'',url);
+  const url=new URL(location.href);url.searchParams.set('episode',id);url.searchParams.delete('file');history.replaceState(null,'',url);
   draw(true);
 };
 el('selected').onclick = async event => {
   const id=event.target.closest('[data-copy]')?.dataset.copy;
   if (!id) return;
-  try {await navigator.clipboard.writeText(el(id).value);write('kit-message',id==='post-title'?'Đã chép title.':'Đã chép description đầy đủ.');}
+  try {await navigator.clipboard.writeText(el(id).value);write('kit-message',id==='post-description'?'Đã chép mô tả.':'Đã chép tiêu đề.');}
   catch {el(id).focus();el(id).select();write('kit-message','Nhấn Ctrl+C để chép phần đã chọn.');}
 };
 el('refresh').onclick=()=>refresh(true);

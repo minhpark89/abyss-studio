@@ -1,20 +1,20 @@
-const {Tray,Menu,nativeImage}=require('electron');
+const {Tray,Menu,nativeImage,shell,dialog}=require('electron');
+const path=require('node:path');
+const fs=require('node:fs');
 function icon(){
- // Native small RGBA mark, generated locally; no network or raster dependency.
- const size=32,pixels=Buffer.alloc(size*size*4);
- for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  const edge=Math.abs(x-15.5),inside=(x-15.5)**2+(y-15.5)**2<15**2;
-  if(!inside)continue;const stroke=y>6&&y<24&&Math.abs(edge-(y-6)*.57)<1.4||y>=25&&y<=27&&x>5&&x<27;
-  const i=(y*size+x)*4;pixels[i]=stroke?91:10;pixels[i+1]=stroke?192:33;pixels[i+2]=stroke?190:46;pixels[i+3]=255;
- }
- return nativeImage.createFromBitmap(pixels,{width:size,height:size,scaleFactor:1});
+ return nativeImage.createFromPath(path.join(__dirname,'abyss-studio.png'));
 }
 function createTray({show,hide,quit}){
- const tray=new Tray(icon());tray.setToolTip('Abyss Studio · Dịch vụ chạy nền');
+ const tray=new Tray(icon().resize({width:24,height:24,quality:'best'}));tray.setToolTip('Abyss Studio · Dịch vụ chạy nền');
  tray.setContextMenu(Menu.buildFromTemplate([
-  {label:'Abyss Studio',enabled:false},
+  {label:'Abyss Studio '+require('./release.json').version,enabled:false},
+  {label:'Cập nhật Abyss Studio',enabled:fs.existsSync(path.resolve(__dirname,'../../Update.cmd')),click:async()=>{
+    const error=await shell.openPath(path.resolve(__dirname,'../../Update.cmd'));
+    if(error)dialog.showErrorBox('Cập nhật Abyss Studio',error);
+  }},
   {label:'Mở cửa sổ theo dõi',click:()=>show()},
   {label:'Kênh & công việc',click:()=>show('channels')},
+  {label:'Tài khoản Muse',click:()=>require('electron').shell.openPath(require('node:path').join(__dirname,'../Open-Muse-Accounts.cmd'))},
   {label:'Sản xuất Muse',click:()=>show('production')},
   {label:'Phòng xem tập hiện tại',click:()=>show('overview')},
   {type:'separator'},

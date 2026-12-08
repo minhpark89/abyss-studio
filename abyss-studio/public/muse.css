@@ -5,5 +5,19 @@
 @media(prefers-reduced-motion:reduce){.spinner{animation:none}}
 .muse-compose textarea{background:#0d1a22;border:1px solid #34454c;border-radius:6px;color:#e0e8e4;font-family:inherit;padding:12px}.muse-compose textarea:focus{outline:1px solid var(--accent)}.reference-upload input{font-size:0;height:1px;opacity:0;margin:0}.reference-upload>span{padding-bottom:8px}.reference-upload:focus-within{outline:1px solid var(--accent)}
 #backend-live{margin-top:24px}
+#muse-session-edit{box-sizing:border-box;width:min(32rem,calc(100vw - 2rem));height:auto;max-height:calc(100dvh - 2rem);margin:auto;padding:24px;color:var(--text);background:#14222b;border:1px solid #42545c;border-radius:12px}
+#muse-session-edit::backdrop{background:rgba(4,10,15,.7)}
+#muse-session-edit label{display:block;margin:18px 0 6px}
+#muse-new-session{box-sizing:border-box;width:100%;min-width:0}
+#muse-session-edit output{display:block;color:var(--gold);margin-top:8px}
 
 .account-onboard{margin-bottom:14px}.account-onboard summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer}.account-onboard summary small{display:block;color:var(--muted);margin-top:.3rem}.account-onboard form{display:grid;gap:12px;max-width:38rem;margin-top:1rem}.account-onboard label{display:grid;gap:5px}.account-onboard input{width:100%}.account-onboard output{font-size:.88rem}
+
+.account-controls{margin-top:16px;border-top:1px solid var(--line,#34464f);padding-top:12px}
+.account-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.account-controls small{font-size:12px}.account-actions button{font-size:13px}
+.account-warning{padding:12px 15px;border-left:3px solid #edb363;background:#30291f;color:#f1cf99;border-radius:4px}
+.badge.session-active{background:#183c32;color:#98dcc3}.badge.session-expired,.account-actions .danger,#muse-session-edit .danger{color:#ffb3aa}.badge.session-expired{background:#492923}.badge.session-needs_check{color:#f3cf91;background:#3b3122}
+#muse-session-edit [hidden]{display:none}#muse-session-edit input{box-sizing:border-box;width:100%}
+
+#panel-backend .backend-home{margin-bottom:14px}

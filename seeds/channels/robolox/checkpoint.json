@@ -1,0 +1,17 @@
+{
+  "slug": "robolox",
+  "name": "Trạm Số Bảy (tên đề xuất)",
+  "prefix": "RB",
+  "date": "2026-12-08",
+  "market": "Việt Nam (đề xuất)",
+  "language": "vi-VN",
+  "episode": "RB012",
+  "title": "Chiếc bánh thứ bảy",
+  "status": "Máy này đang chờ nhận bàn giao của kênh.",
+  "publication": "Chưa xác nhận trạng thái đăng trên máy này.",
+  "next": "Nhận gói bàn giao từ máy phụ trách kênh và kiểm tra đúng tập.",
+  "links": {},
+  "jobs": [],
+  "queue": [],
+  "decisions": []
+}

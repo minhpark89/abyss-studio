@@ -46,12 +46,18 @@ export function prepareExtension(key){
  save(pairingFile,pairs);
  return {profile_key:key,directory:dest,installed_automatically:false};
 }
+export function chromeExecutable(){
+ const folders=[process.env['ProgramFiles(x86)'],process.env.ProgramFiles,process.env.LOCALAPPDATA].filter(Boolean);
+ const exe=folders.map(p=>path.join(p,'Google/Chrome/Application/chrome.exe')).find(f=>fs.existsSync(f));
+ if(!exe)throw Error('Không tìm thấy Chrome đã cài.');
+ return exe;
+}
 export async function openNativeProfile(key,target,recordedThread=null){
+ if(process.env.ABYSS_BACKGROUND_CHANNEL)throw Error('Phiên nền dùng API hoặc trình duyệt riêng theo kênh.');
  const p=linked(key);const urls={muse:'https://muse.ai/thread/new',youtube:'https://studio.youtube.com/'};
  if(!Object.hasOwn(urls,target))throw Error('Chỉ mở Muse hoặc YouTube Studio từ đây.');
  if(recordedThread){if(target!=='muse'||!/^https:\/\/muse\.ai\/thread\/[\w-]+$/.test(recordedThread))throw Error('Hội thoại không hợp lệ.');urls.muse=recordedThread;}
- const candidates=[path.join(process.env['ProgramFiles(x86)']||'','Google/Chrome/Application/chrome.exe'),path.join(process.env.ProgramFiles||'','Google/Chrome/Application/chrome.exe')];
- const exe=candidates.find(f=>fs.existsSync(f));if(!exe)throw Error('Không tìm thấy Chrome đã cài.');
+ const exe=chromeExecutable();
  await new Promise((resolve,reject)=>{const p=spawn(exe,[`--profile-directory=${linked(key).directory}`,'--new-window','--start-maximized',urls[target]],{windowsHide:false,detached:true,stdio:'ignore'});p.once('error',reject);p.once('spawn',()=>{p.unref();resolve();});});
  return {opened:true,profile:p,target,account_verified:false};
 }

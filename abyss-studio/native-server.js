@@ -1,24 +1,28 @@
 /* Native production board runs independently of the sealed legacy pilot store. */
 import http from 'node:http';
+import {channelMonitor,monitorWorkspaces,refreshChannel,linkMonitorChannel,saveChannelWorkplan} from './lib/channel-monitor.js';
+import {chromeSettings,saveChrome,openChrome,savePcProxy,preparePcExtension,pcNetwork,studioLaunchStatus} from './lib/channel-chrome.js';
+import {authorizeProfile,reportProfile} from './lib/profile-proxy.js';
 import {dailyReport, youtubeAction, youtubeStatus} from './lib/youtube-dashboard.js';
 import {renderFile} from './lib/render-file.js';
 import {pathToFileURL} from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import {root,data} from './lib/config.js';
+import {publishedMedia} from './lib/published-media.js';
 import {nativeSnapshot,linkProfile,selectProfile,openNativeProfile,prepareExtension} from './lib/native-profiles.js';
 import {prepareNativeAttempt,runNativeBatch,reconcileNativeJob,startNativeWorker,openRecordedThread} from './lib/native-jobs.js';
 import {studioSnapshot,events,backendReport,jobDetail,uploadPackage,exportJobsCSV,researchMarkdown} from './lib/studio-api.js';
 import {gatewayStatus} from './lib/muse-gateway.js';
 import {museJobs,proxyMedia} from './lib/muse-api-jobs.js';
 import {apiJSON} from './lib/muse-api-client.js';
-import {addMuseAccount,setVideoRouting} from './lib/muse-accounts.js';
+import {addMuseAccount,manageMuseAccount,setVideoRouting} from './lib/muse-accounts.js';
 import {channelBoard} from './lib/channel-board.js';
 import {fieldnotes, recordMetrics, updateFeed} from './lib/fieldnotes.js';
 import {productionIndex} from './lib/production-index.js';
 import {runtimeSnapshot} from './lib/runtime-monitor.js';
 
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.wav':'audio/wav','.mp4':'video/mp4','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.srt':'text/plain; charset=utf-8','.vtt':'text/vtt; charset=utf-8'};
+const mime={'.svg':'image/svg+xml','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.wav':'audio/wav','.mp4':'video/mp4','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.srt':'text/plain; charset=utf-8','.vtt':'text/vtt; charset=utf-8'};
 const json=(res,value,code=200)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
 function file(req,res,target){
  if(!fs.existsSync(target))return json(res,{error:'Tệp chưa có.'},404);
@@ -34,17 +38,45 @@ function boardView(board){
  const ep=productionIndex.snapshot().episode;
  const review=ep?.review,build=ep?.build;
  const playable=['hook_preview','full_episode'].includes(review?.kind)&&build?.review_page&&fs.existsSync(path.join(root,build.review_page));
- return {...board,review:playable?{kind:review.kind,title:ep.id+' · '+ep.title,url:'/'+build.review_page,poster:'/'+review.thumbnail}:null};
+ return {...board,workspaces:monitorWorkspaces(),review:playable?{kind:review.kind,title:ep.id+' · '+ep.title,url:'/'+build.review_page,poster:'/'+review.thumbnail}:null};
 }
 const factoryDashboard=()=>import(pathToFileURL(path.resolve(root,'../codex-video-factory/core/dashboard_4320/route.mjs')).href);
 const server=http.createServer(async(req,res)=>{
  try{
   const host=req.headers.host||'';if(!/^(127\.0\.0\.1|localhost):\d+$/.test(host))return json(res,{error:'Chỉ truy cập cục bộ.'},403);
   const route=new URL(req.url,'http://'+host).pathname;
+  const companion=host==='127.0.0.1:4321' && ['http://127.0.0.1:4320','http://localhost:4320'].includes(req.headers.origin) &&
+    ['/channel-chrome.js','/api/studio/channel-chrome','/api/studio/channel-chrome/open','/api/studio/channel-chrome/profile','/api/studio/channel-chrome/extension','/api/studio/youtube','/api/studio/youtube/report'].includes(route);
+  if(companion){
+    res.setHeader('Access-Control-Allow-Origin',req.headers.origin);
+    res.setHeader('Vary','Origin');
+    if(req.method==='OPTIONS'){
+      res.writeHead(204,{'Access-Control-Allow-Methods':'GET, POST','Access-Control-Allow-Headers':'Content-Type, X-Abyss-Client'});return res.end();
+    }
+  }
+  if(route==='/api/studio/profile-proxy/sync'){
+    const key=new URL(req.url,'http://'+host).searchParams.get('profile');
+    authorizeProfile(key,req.headers);
+    if(req.method==='GET')return json(res,await pcNetwork(key));
+    if(req.method!=='POST')return json(res,{error:'Yêu cầu không hợp lệ.'},405);
+    let body='';for await(const chunk of req){body+=chunk;if(body.length>256)throw Error('Nội dung quá dài.');}
+    const {revision,ok}=JSON.parse(body);
+    if(typeof revision!=='string' || typeof ok!=='boolean')throw Error('Trạng thái không hợp lệ.');
+    reportProfile(key,revision,ok);return json(res,{received:true});
+  }
   if(req.method==='POST'){
-   if(req.headers['x-abyss-client']!=='1'||(req.headers.origin&&req.headers.origin!=='http://'+host))return json(res,{error:'Yêu cầu không hợp lệ.'},403);
+   if(req.headers['x-abyss-client']!=='1'||(req.headers.origin&&req.headers.origin!=='http://'+host&&!companion))return json(res,{error:'Yêu cầu không hợp lệ.'},403);
    let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>(route==='/api/studio/muse/drafts'?12*1024*1024:20000))throw Error('Nội dung quá dài.');}
-   const input=JSON.parse(raw||'{}');
+   let input;
+   try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
+   if(route==='/api/studio/control-room/workplan')return json(res,saveChannelWorkplan(input));
+   if(route==='/api/studio/channel-chrome')return json(res,saveChrome(input));
+   if(route==='/api/studio/channel-chrome/profile')return json(res,savePcProxy(input));
+   if(route==='/api/studio/channel-chrome/extension')return json(res,preparePcExtension(input.profile,server.address().port));
+   if(route==='/api/studio/channel-chrome/open')return json(res,await openChrome(input,server.address().port));
+   if(route==='/api/studio/control-room/published-media')return json(res,await publishedMedia(input));
+   if(route==='/api/studio/control-room/link')return json(res,linkMonitorChannel(input.channel,input.youtube,input.expected));
+   if(route==='/api/studio/control-room/sync')return json(res,await refreshChannel(input.channel));
    if(route==='/api/studio/youtube')return json(res,await youtubeAction(input.action,input));
    if(route==='/api/studio/render-file')return json(res,await renderFile(input));
    if(route==='/api/studio/fieldnotes/metrics')return json(res,recordMetrics(input));
@@ -55,6 +87,7 @@ const server=http.createServer(async(req,res)=>{
    }
    if(route==='/api/studio/channels')return json(res,boardView(channelBoard.mutate(input.action,input)));
    if(route==='/api/studio/muse/accounts')return json(res,await addMuseAccount(input),201);
+   if(/^\/api\/studio\/muse\/account-(session|rename|delete|check)$/.test(route))return json(res,await manageMuseAccount(route.split('/').at(-1),input));
    if(route==='/api/studio/muse/video-routing')return json(res,await setVideoRouting(input));
    if(route==='/api/studio/muse/drafts')return json(res,museJobs.draft(input),201);
    if(route==='/api/studio/muse/submit')return json(res,await museJobs.submit(input.id),202);
@@ -78,10 +111,32 @@ const server=http.createServer(async(req,res)=>{
    if(route==='/api/native/thread')return json(res,await openRecordedThread(input));
   }
   if(req.method!=='GET'&&req.method!=='HEAD')return json(res,{error:'Không có thao tác này.'},404);
+  if(route==='/api/studio/fieldnotes/operations.xlsx'){
+   if(!youtubeStatus('UC0HHGW2X_MPmuB8CQ_HzV_Q').authorized)return json(res,{error:'Kênh chưa kết nối.'},403);
+   res.setHeader('Content-Disposition','attachment; filename="Abyss-Fieldnotes.xlsx"');
+   return file(req,res,path.join(root,'outputs/fieldnotes-operations/Abyss-Fieldnotes.xlsx'));
+  }
   if(route==='/api/studio/youtube' || route==='/api/studio/youtube/report'){
    const params=new URL(req.url,'http://'+host).searchParams,channel=params.get('channel') ?? undefined;
    return json(res,route.endsWith('/report')?dailyReport(params.get('day') || 'latest',channel):youtubeStatus(channel));
   }
+  if(route==='/api/studio/control-room'){
+   const params=new URL(req.url,'http://'+host).searchParams;
+   return json(res,await channelMonitor(params.get('channel'),params.get('day')));
+  }
+  if(route==='/api/studio/channel-chrome')return json(res,chromeSettings(new URL(req.url,'http://'+host).searchParams.get('channel')));
+  if(route==='/api/studio/channel-chrome/launch-status')return json(res,studioLaunchStatus(new URL(req.url,'http://'+host).searchParams));
+  if(route==='/chrome-studio'){
+    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
+    return file(req,res,path.join(root,'public/chrome-studio.html'));
+  }
+  if(route==='/chrome-studio.js')return file(req,res,path.join(root,'public/chrome-studio.js'));
+  if(route==='/channel-chrome.js')return file(req,res,path.join(root,'public/channel-chrome.js'));
+  if(/^\/production\/channels\/[a-z0-9-]+\/day-count\/season-\d{2}\/episode-\d{2}\/proposal\.html$/.test(route))
+    return file(req,res,path.join(root,route.slice(1)));
+  if(['/control-room','/control-room/'].includes(route))return file(req,res,path.join(root,'public/control-room.html'));
+  if(['/control-room.css','/control-room.js','/daily-plan.js','/published-media-ui.js','/app-controls.css','/ui-icons.svg'].includes(route))return file(req,res,path.join(root,'public',route.slice(1)));
   if(route==='/api/studio/fieldnotes'){updateFeed();return json(res,fieldnotes());}
   if(['/fieldnotes','/fieldnotes/'].includes(route))return file(req,res,path.join(root,'public/fieldnotes.html'));
   if(['/fieldnotes.js','/fieldnotes.css','/render-file.js','/youtube-panel.js'].includes(route))return file(req,res,path.join(root,'public',route.slice(1)));
@@ -96,6 +151,7 @@ const server=http.createServer(async(req,res)=>{
   if(route==='/api/studio/runtime')return json(res,await runtimeSnapshot());
   if(route==='/api/studio/backends')return json(res,backendReport());
   if(route==='/api/studio/gateway')return json(res,await gatewayStatus());
+  if(route==='/api/studio/muse/account-session'||route==='/api/studio/muse/account-management')return json(res,{available:true});
   if(route==='/api/studio/muse')return json(res,await museJobs.snapshot());
   if(/^\/api\/studio\/muse\/receipts\/[0-9a-f-]{36}$/.test(route))return json(res,museJobs.receipt(route.split('/').at(-1)));
   if(/^\/api\/studio\/muse\/media\/task_[a-f0-9]+$/.test(route))return await proxyMedia(req,res,route.split('/').at(-1));
@@ -103,7 +159,7 @@ const server=http.createServer(async(req,res)=>{
   if(route==='/api/studio/visual-research'){res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});return res.end(fs.readFileSync(path.join(root,'production/FACEBOOK_2D_ANALYSIS_20261116.md'),'utf8'));}
   if(route==='/api/studio/jobs.csv'){res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="abyss-jobs.csv"'});return res.end(exportJobsCSV());}
   if(/^\/api\/studio\/jobs\/[a-f0-9]{24}$/.test(route)){const detail=jobDetail(route.split('/').at(-1));return json(res,detail||{error:'Không tìm thấy cảnh.'},detail?200:404);}
-  if(/^\/api\/studio\/upload\/D\d{3}$/.test(route)){const pack=uploadPackage(route.split('/').at(-1));return json(res,pack||{error:'Tập này chưa có bộ nội dung đăng.'},pack?200:404);}
+  if(/^\/api\/studio\/upload\/(?:D\d{3}|S\d{2}E\d{2})$/.test(route)){const pack=uploadPackage(route.split('/').at(-1));return json(res,pack||{error:'Tập này chưa có bộ nội dung đăng.'},pack?200:404);}
   if(route==='/pilot'){res.writeHead(302,{Location:'http://127.0.0.1:4318/'});return res.end();}
   if(['/runtime.js','/runtime.css','/channels.js','/channels.css','/competitors.js'].includes(route))return file(req,res,path.join(root,'public',route.slice(1)));
   if(['/', '/native','/native.js','/native.css','/studio.js','/studio.css','/muse.js','/muse-accounts.js','/muse.css','/lab.js'].includes(route))return file(req,res,path.join(root,'public',['/','/native'].includes(route)?'native.html':route.slice(1)));

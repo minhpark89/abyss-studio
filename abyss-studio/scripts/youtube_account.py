@@ -1,13 +1,14 @@
 """Local desktop OAuth for Abyss Fieldnotes. Secrets stay in the Windows user's DPAPI store."""
 import base64
 import hashlib
-import hmac
 import json
+import queue
 import os
 import re
 import secrets
 import sys
 import tempfile
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -114,6 +115,8 @@ def http(url, *, token=None, form=None, payload=None, raw=False):
         except (ValueError, KeyError, TypeError):
             reason = ""
         reason = re.sub(r"[^\w.-]", "", str(reason))[:80]
+        if reason == "invalid_grant" and form and form.get("grant_type") == "authorization_code":
+            raise GoogleError("Google báo mã trả về đã hết hạn hoặc đã dùng. Hãy lấy liên kết cấp quyền mới trong app.") from None
         if reason == "invalid_grant":
             raise GoogleError("Quyền Google đã hết hạn hoặc bị thu hồi. Bấm cấp quyền lại.") from None
         raise GoogleError(f"Google API {err.code} ({reason}). Kiểm tra API đã bật, quyền và hạn mức dự án.") from None
@@ -167,7 +170,9 @@ def access_token(channel_id=CHANNEL):
     return response["access_token"]
 
 
-def authorize(email=""):
+def authorize(email="", expected=None, manual_input=None, wait_seconds=900):
+    if expected is not None:
+        profile_path(expected)
     if email and (len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)):
         raise GoogleError("Địa chỉ email không hợp lệ.")
     client = load("client.bin")
@@ -177,35 +182,104 @@ def authorize(email=""):
     verifier = secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     outcome = {}
+    returns = queue.Queue(maxsize=1)
+
+    def read_manual():
+        for line in manual_input:
+            try:
+                item = json.loads(line)
+                if isinstance(item, dict):
+                    returns.put_nowait(item)
+            except (ValueError, queue.Full):
+                pass
+
+    def finish(code, denied):
+        try:
+            if denied or not code:
+                raise GoogleError("Google chưa cấp quyền. Có thể thử lại trong app.")
+            result = http(TOKEN_URL, form=dict(client, code=code, redirect_uri=redirect, code_verifier=verifier, grant_type="authorization_code"))
+            rows = ([owned_channel(result["access_token"], expected)] if expected
+                    else owned_channels(result["access_token"]))
+            if not result.get("refresh_token"):
+                raise GoogleError("Chưa có quyền truy cập ngoại tuyến. Cấp quyền lại.")
+            for row in rows:
+                save_profile(row["id"], row["snippet"]["title"], client, result["refresh_token"])
+            outcome["channels"] = [row["id"] for row in rows]
+            names = ", ".join(row["snippet"]["title"] for row in rows)
+            outcome["message"] = f"Đã kết nối {names}. Bạn có thể quay lại app."
+            outcome["ok"] = True
+        except GoogleError as err:
+            outcome["message"] = str(err)
+        except Exception:
+            outcome["message"] = "Chưa lưu được kết nối Google trên PC."
 
     class Callback(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
 
+        def manual_request(self):
+            # Older desktop services still spawn this worker for each pending grant.
+            # Only the local Studio UI can post the matching return to this listener.
+            origin = self.headers.get("Origin")
+            if (self.path != "/manual-return" or self.headers.get("Host") != urlsplit(redirect).netloc
+                    or origin not in {"http://127.0.0.1:4320", "http://localhost:4320",
+                                      "http://127.0.0.1:4321", "http://localhost:4321"}):
+                self.send_error(403)
+                return None
+            return origin
+
+        def do_OPTIONS(self):
+            origin = self.manual_request()
+            if origin:
+                self.send_response(204)
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Access-Control-Allow-Methods", "POST")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Abyss-Client")
+                self.end_headers()
+
+        def do_POST(self):
+            origin = self.manual_request()
+            if not origin:
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if (self.headers.get("X-Abyss-Client") != "1" or not 0 < length <= 12000
+                        or self.headers.get_content_type() != "application/json"):
+                    raise ValueError()
+                body = json.loads(self.rfile.read(length))
+                if not isinstance(body, dict) or body.get("state") != state:
+                    raise ValueError()
+                code, denied = body.get("code"), body.get("denied") is True
+                if bool(code) == denied or (code is not None and not isinstance(code, str)):
+                    raise ValueError()
+            except (ValueError, OSError):
+                self.send_error(400)
+                return
+            finish(code, denied)
+            self.send_response(200 if outcome.get("ok") else 400)
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(json.dumps({"ok": bool(outcome.get("ok")), "message": outcome["message"]}).encode())
+
         def do_GET(self):
             parsed = urlsplit(self.path)
             q = parse_qs(parsed.query)
-            if parsed.path != "/" or not hmac.compare_digest(q.get("state", [""])[0], state):
+            if (parsed.path != "/" or q.get("state") != [state]
+                    or q.get("iss", ["https://accounts.google.com"]) != ["https://accounts.google.com"]
+                    or len(q.get("code", [])) > 1):
                 self.send_error(404)
                 return
-            try:
-                code = q.get("code", [""])[0]
-                if q.get("error") or not code:
-                    raise GoogleError("Google chưa cấp quyền. Có thể thử lại trong app.")
-                result = http(TOKEN_URL, form=dict(client, code=code, redirect_uri=redirect, code_verifier=verifier, grant_type="authorization_code"))
-                rows = owned_channels(result["access_token"])
-                if not result.get("refresh_token"):
-                    raise GoogleError("Chưa có quyền truy cập ngoại tuyến. Cấp quyền lại.")
-                for row in rows:
-                    save_profile(row["id"], row["snippet"]["title"], client, result["refresh_token"])
-                outcome["channels"] = [row["id"] for row in rows]
-                names = ", ".join(row["snippet"]["title"] for row in rows)
-                outcome["message"] = f"Đã kết nối {names}. Bạn có thể quay lại app."
-                outcome["ok"] = True
-            except GoogleError as err:
-                outcome["message"] = str(err)
-            except Exception:
-                outcome["message"] = "Chưa lưu được kết nối Google trên PC."
+            finish(q.get("code", [""])[0], bool(q.get("error")))
+            if outcome.get("ok"):
+                self.send_response(303)
+                self.send_header("Location", "http://127.0.0.1:4320/fieldnotes?" + urlencode({
+                    "panel": "youtube", "channel": outcome["channels"][0], "consent": "returned"}))
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
             body = outcome["message"].encode()
             self.send_response(200 if outcome.get("ok") else 400)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -228,11 +302,19 @@ def authorize(email=""):
         if email:
             params["login_hint"] = email
         url = "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params)
-        # Desktop and browser clients can both finish this flow in their default browser.
-        os.startfile(url)
-        server.timeout = 1
-        deadline = time.monotonic() + 300
+        if manual_input is not None:
+            threading.Thread(target=read_manual, daemon=True).start()
+        print(json.dumps({"consent_url": url}), flush=True)
+        server.timeout = 0.25 if manual_input is not None else 1
+        deadline = time.monotonic() + wait_seconds
         while not outcome and time.monotonic() < deadline:
+            try:
+                item = returns.get_nowait()
+            except queue.Empty:
+                item = None
+            if item and item.get("state") == state:
+                finish(item.get("code"), item.get("denied"))
+                break
             server.handle_request()
     if not outcome.get("ok"):
         raise GoogleError(outcome.get("message", "Hết thời gian cấp quyền. Bấm kết nối lại."))
@@ -246,7 +328,11 @@ if __name__ == "__main__":
         if command == "configure":
             configure(json.load(sys.stdin))
         elif command == "authorize":
-            result["channels"] = authorize(json.loads(sys.stdin.read() or "{}").get("email", "").strip())
+            manual = "--manual" in sys.argv[2:]
+            request = json.loads((sys.stdin.readline() if manual else sys.stdin.read()) or "{}")
+            pipe = os.fdopen(os.dup(sys.stdin.fileno()), "rb", buffering=0) if manual else None
+            result["channels"] = authorize(request.get("email", "").strip(), request.get("expected"),
+                                           pipe, request.get("wait_seconds", 300))
         elif command == "disconnect":
             channel_id = json.load(sys.stdin)["channel"]
             profile_path(channel_id).unlink(missing_ok=True)

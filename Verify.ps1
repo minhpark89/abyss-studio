@@ -14,6 +14,11 @@ try {
     if (-not $ready) { throw 'Startup timeout' }
     $board=Invoke-RestMethod "$base/api/studio/channels"
     if ('Second Bell Pictures' -notin $board.channels.name -or 'Abyss Fieldnotes' -notin $board.channels.name) { throw 'Missing channel' }
+    foreach ($slug in @('robolox','pip-and-plunk','weather-casebook','second-bell','abyss-fieldnotes')) {
+        $workspace = Invoke-RestMethod "$base/api/studio/control-room?channel=$slug"
+        if ($workspace.channel.id -cne $slug -or !$workspace.checkpoint.episode) { throw "Invalid workspace $slug" }
+        Write-Host "OK $slug $($workspace.checkpoint.episode)"
+    }
     $progress=Invoke-RestMethod "$base/api/studio/fieldnotes"
     if ('D007' -notin $progress.episodes.id) { throw 'D007 missing' }
     foreach ($path in @('/fieldnotes','/api/registry','/api/registry/episodes','/dashboard/dashboard.js','/production/episodes/D007/full-v1/delivery/review.html','/production/episodes/SB09/delivery/review.html')) {

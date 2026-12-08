@@ -35,4 +35,10 @@
 **/*.zip
 /runtime/
 /restore-cache/
+*token*.txt
+gdrive-sa.json
+/abyss-studio/production/channels/robolox/
+/abyss-studio/production/channels/pip-and-plunk/
+/abyss-studio/production/channels/weather-casebook/
+/abyss-studio/production/visual-lab/posting/
 

@@ -1,0 +1,77 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+import {data, root, requireResearch} from './config.js';
+
+const {chromium} = requireResearch('playwright');
+
+async function workspace(channel, surface) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(channel)) throw Error('Mã kênh không hợp lệ.');
+  if (process.env.ABYSS_BACKGROUND_CHANNEL && process.env.ABYSS_BACKGROUND_CHANNEL !== channel)
+    throw Error('Tác vụ thuộc một phiên kênh khác.');
+  const file = path.join(root, 'production/channels', channel, 'checkpoint.json');
+  const cp = JSON.parse((await fs.readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
+  if (cp.slug !== channel) throw Error('Checkpoint khác kênh.');
+  const profiles = path.join(data, 'channel-browsers');
+  const profile = path.join(profiles, channel);
+  await fs.mkdir(profiles, {recursive:true});
+  const base = await fs.realpath(data);
+  if (path.relative(base, await fs.realpath(profiles)) !== 'channel-browsers')
+    throw Error('Thư mục hồ sơ trình duyệt phải nằm trong data của Studio.');
+  await fs.mkdir(profile, {recursive:true});
+  if (path.relative(base, await fs.realpath(profile)) !== path.join('channel-browsers',channel))
+    throw Error('Thư mục hồ sơ phải nằm trong data/channel-browsers của Studio.');
+  if (surface === 'app') {
+    const url = new URL('/control-room', 'http://127.0.0.1:' + (process.env.NATIVE_STUDIO_PORT || '4320'));
+    url.searchParams.set('channel', channel);
+    return {url:url.href, profile};
+  }
+  if (surface !== 'studio') throw Error('Chọn app hoặc studio.');
+  const id = cp.youtube_channel_id;
+  if (!/^UC[A-Za-z0-9_-]{22}$/.test(id || '')) throw Error('Chưa có mã kênh YouTube trong checkpoint.');
+  return {url:'https://studio.youtube.com/channel/' + id, profile, id};
+}
+
+// The callback runs only after the account or local app has selected this channel.
+export async function withChannelPage(channel, surface, work) {
+  const {profile, url, id} = await workspace(channel, surface);
+  const context = await chromium.launchPersistentContext(profile, {
+    executablePath:chromium.executablePath(), headless:true, acceptDownloads:false,
+    args:['--disk-cache-size=33554432']
+  });
+  try {
+    const page = context.pages()[0] || await context.newPage();
+    await page.goto(url, {waitUntil:'domcontentloaded', timeout:45000});
+    if (surface === 'app') {
+      await page.waitForFunction(slug => document.querySelector('#channel')?.value === slug, channel);
+    } else {
+      try {
+        await page.waitForFunction(expected => location.origin === 'https://studio.youtube.com' &&
+          (location.pathname + '/').startsWith('/channel/' + expected + '/') &&
+          [...document.querySelectorAll('ytcp-navigation-drawer a[href]')].some(link =>
+            (new URL(link.href).pathname + '/').startsWith('/channel/' + expected + '/')), id,
+          {timeout:12000});
+      } catch {
+        throw Error('Chưa xác nhận được đúng kênh trong hồ sơ vận hành. Có thể cần chủ kênh đăng nhập hoặc cấp quyền.');
+      }
+    }
+    return await work(page);
+  } finally {
+    await context.close();
+  }
+}
+
+// Called only by the owner-facing login command. Use the same binary and isolated
+// directory as the worker so sessions can be reused after the login window closes.
+export async function openChannelLogin(channel) {
+  if (process.env.ABYSS_BACKGROUND_CHANNEL) throw Error('Đăng nhập là thao tác của chủ kênh ngoài phiên chạy nền.');
+  const {profile, url} = await workspace(channel, 'studio');
+  const child = spawn(chromium.executablePath(), [
+    '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--new-window', url
+  ], {detached:true, stdio:'ignore'});
+  await new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('spawn', resolve);
+  });
+  child.unref();
+}

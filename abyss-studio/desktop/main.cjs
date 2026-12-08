@@ -1,4 +1,4 @@
-const {app,BrowserWindow,dialog,clipboard}=require('electron');
+const {app,BrowserWindow,dialog,clipboard,shell}=require('electron');
 const fs=require('node:fs');
 const path=require('node:path');
 const {ensureServices,studioOrigin}=require('./services.cjs');
@@ -13,26 +13,44 @@ function record(){
 }
 function show(tab){
  if(!window||window.isDestroyed())return;
- if(tab&&!booting)window.loadURL(allowed+'/#'+tab);
+ if(tab&&!booting)window.loadURL(workspaceURL(tab));
  if(window.isMinimized())window.restore();window.show();window.focus();record();
 }
 function hide(){if(window&&!window.isDestroyed()){window.hide();record();}}
 function local(url){try{return new URL(url).origin===allowed;}catch{return false;}}
 async function externalLink(url){
  if(!/^https?:\/\//.test(url))return;
+ if(/^https:\/\/studio\.youtube\.com\/(?:video\/[\w-]{11}\/(?:analytics\/tab-overview\/period-default|edit)|channel\/UC[\w-]{22}\/analytics\/tab-overview\/period-default)$/.test(url)){
+  const {response}=await dialog.showMessageBox(window,{title:'YouTube Studio',message:'Mở YouTube Studio trong trình duyệt của bạn?',detail:url,buttons:['Mở Studio','Chép liên kết','Đóng'],defaultId:0,cancelId:2});
+  if(response===0)await shell.openExternal(url);
+  if(response===1)clipboard.writeText(url);
+  return;
+ }
  const {response}=await dialog.showMessageBox(window,{type:'info',title:'Liên kết ngoài Abyss',message:'Liên kết này nằm ngoài cửa sổ sản xuất.',detail:url,buttons:['Chép liên kết','Đóng'],defaultId:0,cancelId:1});
  if(response===0)clipboard.writeText(url);
 }
 function guard(contents){
  contents.setWindowOpenHandler(({url})=>{
-  if(local(url))return {action:'allow',overrideBrowserWindowOptions:{title:'Abyss · Phòng xem',width:1200,height:850,autoHideMenuBar:true,backgroundColor:'#071823',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}}};
+  if(local(url))return {action:'allow',overrideBrowserWindowOptions:{title:'Abyss · Phòng xem',icon:icon(),width:1200,height:850,autoHideMenuBar:true,backgroundColor:'#071823',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}}};
   externalLink(url);return {action:'deny'};
  });
  contents.on('will-navigate',(event,url)=>{if(!local(url)){event.preventDefault();externalLink(url);}});
  contents.on('will-redirect',(event,url)=>{if(!local(url)){event.preventDefault();externalLink(url);}});
 }
-if(!app.requestSingleInstanceLock()){app.quit();}else{
- app.on('second-instance',()=>show());
+function workspaceURL(tab){
+ const url=new URL('/',allowed);
+ try{
+  const {channel}=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../data/desktop-workspace.json'),'utf8'));
+  if(/^[a-z0-9-]+$/.test(channel))url.searchParams.set('workspace',channel);
+ }catch(error){if(error.code!=='ENOENT')console.warn('Invalid desktop workspace settings');}
+ url.hash=tab;return url.href;
+}
+let startTab=process.argv.includes('--production')?'production':'channels';
+if(!app.requestSingleInstanceLock({mainMenu:process.argv.includes('--main-menu')})){app.quit();}else{
+ app.on('second-instance',(_event,_argv,_cwd,data)=>{
+  if(data?.mainMenu===true){startTab='channels';show('channels');}
+  else show();
+ });
  app.on('activate',()=>show());
  app.on('before-quit',()=>{quitting=true;record();});
  app.on('window-all-closed',()=>{});
@@ -45,7 +63,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else{
   window.once('ready-to-show',()=>show());
   await window.loadFile(path.join(__dirname,'starting.html'));
   services=await ensureServices();booting=false;record();
-  if(services.studio)await window.loadURL(allowed+'/#'+(process.argv.includes('--production')?'production':'channels'));
+  if(services.studio)await window.loadURL(workspaceURL(startTab));
   else await window.loadFile(path.join(__dirname,'starting.html'),{query:{error:'1'}});
   const timer=setInterval(record,10000);timer.unref();
  }).catch(error=>{booting=false;record();dialog.showErrorBox('Abyss chưa mở được',error.message);});

@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {data, root} from './config.js';
-import {readProductionJSON} from './production-index.js';
+import {fieldnotesSeries, readProductionJSON} from './production-index.js';
 import {channelBoard} from './channel-board.js';
 
 const run = promisify(execFile);
@@ -40,7 +40,7 @@ export function fieldnotes() {
   const feed = readProductionJSON(feedFile, {videos:{}});
   const historical = readProductionJSON(path.join(root,'production/channels/abyss-fieldnotes/evidence/publication-2026-11-20.json'));
   const episodes = state.episodes.filter(ep => /^D\d{3}$/.test(ep.id) &&
-    (ep.active_build || ep.publication?.url || ep.id === state.active_episode || ep.id === checkpoint.episode)).map(ep => {
+    (ep.active_build || ep.publication?.url || ep.id === state.active_episode || ep.id === checkpoint.episode)).concat(fieldnotesSeries()).map(ep => {
     const [videoId,video] = publicVideo(ep,feed.videos);
     const published = !!video || ['published','public_verified'].includes(ep.publication?.status);
     const build = ep.active_build || {};
@@ -49,11 +49,11 @@ export function fieldnotes() {
     const history = observed ? [{at:historical.at,views:observed.studio_views,source:'Studio'}] : [];
     for (const point of Object.values(video?.daily || {})) history.push({...point,source:'Feed YouTube'});
     history.sort((a,b) => a.at.localeCompare(b.at));
-    return {id:ep.id,title:video?.title || ep.title,published,url,publishedAt:video?.published || ep.publication?.published_at,
+    return {id:ep.id,label:ep.label,title:video?.title || ep.title,published,url,publishedAt:video?.published || ep.publication?.published_at,
       ready:!!build.upload_package && /^accepted/.test(build.owner_acceptance || ''),
       packageKey:build.delivery_manifest?.sha256 || build.upload_package?.sha256 || build.version,
       hasPackage:!!build.upload_package,review:build.review_page,master:build.review_file || ep.review_edit?.file,
-      duration:build.duration_s || ep.review_edit?.duration_s,stage:ep.stage,history};
+      localMaster:build.local_file, duration:build.duration_s || ep.review_edit?.duration_s,stage:ep.stage,history};
   });
   const tasks = channelBoard.read().tasks.filter(t => t.channelId === 'abyss')
     .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -71,7 +71,9 @@ function metric(value, max, integer) {
 }
 
 export function recordMetrics(input) {
-  if (!loadState().episodes.some(e => e.id === input.episode && /^D\d{3}$/.test(e.id)) ||
+  const known = loadState().episodes.some(e => e.id === input.episode && /^D\d{3}$/.test(e.id)) ||
+    fieldnotesSeries().some(e => e.id === input.episode);
+  if (!known ||
       !['24h','48h','7d'].includes(input.period)) reject('Kiểm tra mã tập và mốc đo.');
   const row = {episode:input.episode, period:input.period,
     views:metric(input.views,Number.MAX_SAFE_INTEGER,true),

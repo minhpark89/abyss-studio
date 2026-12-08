@@ -2,12 +2,15 @@
 import json
 import sys
 import msvcrt
+import subprocess
 from datetime import date, datetime, timezone
 from pathlib import Path
 from statistics import median
 
 from youtube_account import CHANNEL, GoogleError, access_token, atomic, connected_ids, owned_channel, profile_path
 from youtube_reports import activity, reach
+from fieldnotes_suggested import read_suggested
+from fieldnotes_short_analytics import read_pairs
 from vidiq_mcp import collect
 from importlib.util import spec_from_file_location, module_from_spec
 
@@ -40,14 +43,13 @@ def public_snapshot(channel_id, archive):
     rows = []
     for key,v in feed.get("videos", {}).items():
         samples = sorted(v.get("daily", {}).values(),key=lambda x:x["at"])
-        if not samples:
-            continue
-        current = samples[-1]
+        current = samples[-1] if samples else None
         previous = samples[-2] if len(samples)>1 else baseline.get(key)
         delta = None
-        if previous and previous["at"] < current["at"]:
+        if current and previous and previous["at"] < current["at"]:
             delta = current["views"] - previous["views"]
-        rows.append(dict(video=key,title=v["title"],views=current["views"],at=current["at"],
+        rows.append(dict(video=key,title=v["title"],published=v.get("published"),
+                         views=current["views"] if current else None,at=current["at"] if current else None,
                          change=delta, since=previous["at"] if delta is not None else None))
     return dict(checked=feed.get("checked_at"),error=error,videos=rows)
 
@@ -55,8 +57,9 @@ def public_snapshot(channel_id, archive):
 def analyse(public, private, reach_days):
     titles = {v["video"]:v["title"] for v in public["videos"]}
     notes = []
-    if public["videos"]:
-        top = max(public["videos"],key=lambda v:v["views"])
+    measured = [v for v in public["videos"] if v["views"] is not None]
+    if measured:
+        top = max(measured,key=lambda v:v["views"])
         notes.append(f'Trong kho feed, “{top["title"]}” có {top["views"]:,} lượt xem tích lũy. Dùng tập này làm đối chiếu khi xem nguồn truy cập trong Studio.')
         if top.get("change") is not None:
             notes.append(f'Tập này thay đổi {top["change"]:+,} lượt xem từ lần đo {top["since"][:10]} đến {top["at"][:10]}. So sánh CTR cùng nguồn hiển thị trước khi chọn cách đặt thumbnail cho tập tiếp theo.')
@@ -113,13 +116,32 @@ def generate(channel_id, archive):
                       analytics=old.get("analytics"),analyticsAt=old.get("analyticsAt"),
                       reach=old.get("reach",{}),reachAt=old.get("reachAt"))
     report["notes"] = analyse(report["public"],report.get("analytics") or {},report["reach"])
+    if channel_id == CHANNEL:
+        previous = old.get("suggestedSources")
+        report["suggestedSources"] = previous
+        report["shortToLong"] = old.get("shortToLong") or {}
+        if report.get("source") in ("data", "api") and token:
+            try:
+                report["suggestedSources"] = read_suggested(token, channel_id, read(DATA / "fieldnotes-feed.json", {}), previous)
+            except Exception as err:
+                report["suggestedMessage"] = str(err) if isinstance(err, GoogleError) else "Chưa cập nhật được nguồn Suggested."
+            try:
+                episodes = read(ROOT / "production/state.json", {})["episodes"]
+                pairs, notes = read_pairs(token, channel_id, episodes, report["shortToLong"])
+                report["shortToLong"] = pairs
+                report["notes"].extend(notes)
+            except Exception as err:
+                report["shortToLongMessage"] = str(err) if isinstance(err, GoogleError) else "Chưa cập nhật được số liệu của cặp Short và tập dài."
     try:
         report["vidiq"] = collect(channel_id, archive)
     except Exception:
         report["vidiq"] = {"message": "Chưa đọc được kết nối hoặc biên nhận vidIQ trên PC."}
     report["at"] = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
     save(archive / (report["day"]+".json"),report)
-    save(archive / "latest.json",report)
+    latest = dict(report)
+    if channel_id == CHANNEL and old.get("operationsLocal"):
+        latest["operationsLocal"] = old["operationsLocal"]
+    save(archive / "latest.json",latest)
     return report
 
 
@@ -135,6 +157,12 @@ def run_channel(channel_id):
             return
         try:
             generate(channel_id, archive)
+            if channel_id == CHANNEL and profile_path(channel_id).is_file():
+                node = Path.home() / ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe"
+                subprocess.run([str(node), str(ROOT / "scripts/export-fieldnotes-plan.mjs")],
+                               cwd=ROOT, check=True, timeout=120, creationflags=subprocess.CREATE_NO_WINDOW)
+                from fieldnotes_sheets import synchronize
+                synchronize()
         finally:
             lock.seek(0)
             msvcrt.locking(lock.fileno(),msvcrt.LK_UNLCK,1)

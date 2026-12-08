@@ -1,5 +1,5 @@
 /* Optional, isolated direct-protocol backend. Credentials never leave this module. */
-import {acceptsNewVideo,verifiedSession} from './video-eligibility.js';
+import {accountView} from './muse-accounts.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -47,8 +47,7 @@ export async function gatewayStatus(){
    request('/v1/models',{headers:{Authorization:'Bearer '+config.api_key}}).then(r=>r.json()),
    adminSession().then(cookie=>request('/admin/status',{headers:{Cookie:cookie}})).then(r=>r.json())
   ]);
-  const accounts=(overview.accounts||[]).map(a=>({id:a.id,label:a.label,status:a.status,enabled:a.enabled,verified:a.ok===true,
-   video_paused:a.video_paused===true,video_ready:acceptsNewVideo(a),session_live:verifiedSession(a),essential_ok:a.essential_ok,checked_at:a.checked_at,quota:a.quota?{weekly_used_pct:a.quota.weekly_used_pct,extra_used_pct:a.quota.extra_used_pct,checked_at:a.quota.checked_at}:null}));
+  const accounts=(overview.accounts||[]).map(accountView);
   const proof=preflight();
   return{running:true,url:base,health,latency_ms:performance.now()-start,models:(models.data||[]).map(m=>m.id),account_count:accounts.length,accounts,
    stats:overview.task_stats||overview.stats,ready_for_generation:accounts.some(a=>a.video_ready),

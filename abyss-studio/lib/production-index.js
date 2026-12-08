@@ -19,6 +19,24 @@ export function readProductionJSON(file, fallback = null) {
 }
 const dirs = base => fs.existsSync(base) ? fs.readdirSync(base, {withFileTypes:true}).filter(e => e.isDirectory()).map(e => e.name) : [];
 const exists = file => typeof file === 'string' && fs.existsSync(path.join(root, file));
+// Series have their own production order and do not occupy a slot in the D001–D030 slate.
+export function fieldnotesSeries(base = root) {
+  const channel = 'production/channels/abyss-fieldnotes';
+  const releases = readProductionJSON(path.join(base, channel, 'series-releases.json'), []);
+  return releases.map(item => {
+    const delivery = channel + '/' + item.delivery;
+    const room = 'production/visual-lab/' + item.room;
+    const title = fs.readFileSync(path.join(base, delivery, 'title-en.txt'), 'utf8').trim();
+    return {
+      id:item.id, title, label:item.label, preparedAt:item.prepared_at, publication:item.publication,
+      active_build:{
+        version:item.delivery, upload_package:delivery, duration_s:item.duration_s,
+        review_file:room + '/' + item.movie, local_file:'production/episodes/' + item.id + '/delivery/' + item.movie,
+        review_page:room + '/watch.html', thumbnails:item.thumbnails.map(name => room + '/' + name)
+      }
+    };
+  });
+}
 export function jobCategory(receipt) {
   if (receipt.clip?.path) return receipt.visual_qa === 'rejected' ? 'rejected' : receipt.visual_qa === 'passed' ? 'approved' : 'review';
   if (receipt.status === 'provider_terminal') return 'terminal';
@@ -83,18 +101,20 @@ export class ProductionIndex {
       receipt_data:Object.fromEntries(['episode','version','scene_id','job_key','marker','prompt_sha256','profile_key','status','created_at','attempted_at','submitted_at','downloaded_at','checked_at','thread_url','clip','visual_qa','reason'].filter(k => r[k] !== undefined).map(k => [k,r[k]]))};
   }
   upload(episode) {
-    const ep = this.snapshot().episodes.find(x => x.id === episode);
-    const pack = ep?.build?.upload_package;
+    const series = /^S\d{2}E\d{2}$/.test(episode);
+    const ep = series ? fieldnotesSeries(this.root).find(x => x.id === episode) : this.snapshot().episodes.find(x => x.id === episode);
+    const build = series ? ep?.active_build : ep?.build;
+    const pack = build?.upload_package;
     if (!pack) return null;
     const location = path.resolve(this.root, typeof pack === 'string' ? pack : pack.path);
-    const episodeDir = path.resolve(this.root, 'production/episodes', episode);
+    const episodeDir = series ? path.resolve(this.root, 'production/channels/abyss-fieldnotes') : path.resolve(this.root, 'production/episodes', episode);
     if (!location.startsWith(episodeDir + path.sep) || !fs.existsSync(location)) return null;
     const base = fs.statSync(location).isDirectory() ? location : path.dirname(location);
     const file = path.join(base, 'YOUTUBE_UPLOAD.md');
     const descriptionFile=path.join(base,'description-en.txt');
     const packageMeta=readProductionJSON(path.join(base,'metadata.json'),{});
     const titleFile = ['title-en.txt','title.txt'].map(name => path.join(base,name)).find(f => fs.existsSync(f));
-    const thumbnails = (ep.build.thumbnails || []).map(t => typeof t === 'string' ? {path:t} : t);
+    const thumbnails = (build.thumbnails || []).map(t => typeof t === 'string' ? {path:t} : t);
     return {episode, title:titleFile ? fs.readFileSync(titleFile,'utf8').trim() : packageMeta.title || ep.title,
       description:fs.existsSync(descriptionFile)?fs.readFileSync(descriptionFile,'utf8').trim():null, text:fs.existsSync(file) ? fs.readFileSync(file,'utf8') : '',
       thumbnails, review:ep.review, status:ep.publication};
