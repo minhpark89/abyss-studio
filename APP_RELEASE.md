@@ -25,6 +25,8 @@ Nếu Git báo xung đột, giữ nguyên bản cục bộ, đối chiếu tệp
 
 ## Phát hành từ máy nguồn
 
+Kiểm tra bản 1.1.0 trên Windows đã mở được năm hồ sơ kênh, nhận gói duyệt RB012 và đọc được MP4 từ phòng duyệt. Thử nâng cấp từ commit `7f49205` giữ nguyên nội dung checkpoint đã sửa và tệp dữ liệu riêng. Phép thử dùng các thư mục cài đặt độc lập trên PC nguồn.
+
 Workspace sản xuất của máy nguồn là `E:\YOUTUBE`. Các phiên cùng sửa mã app tại `abyss-studio/`. Thư mục `abyss-studio-github/` trên máy nguồn là checkout đóng gói. Các PC nhận bản dùng một clone và chạy app tại đó.
 
 Phiên phụ trách phát hành đối chiếu thay đổi trên đĩa với GitHub, đưa mã chạy và phụ thuộc cần thiết sang checkout, cập nhật version trong package, lockfile, desktop/release.json và sổ này. Chỉ đưa mẫu khởi tạo đã rút gọn vào `seeds/`. Kiểm diff và bí mật trước khi commit, chạy Verify.ps1 trên bản cài sạch, rồi đối chiếu commit nhánh và tag sau khi được chủ kênh giao phát hành. Ghi tiến độ từng tập vào hồ sơ riêng của kênh.

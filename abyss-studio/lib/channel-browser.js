@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {data, root, requireResearch} from './config.js';
+import {monitorIdentities} from './channel-monitor.js';
 
 const {chromium} = requireResearch('playwright');
 
@@ -27,8 +28,8 @@ async function workspace(channel, surface) {
     return {url:url.href, profile};
   }
   if (surface !== 'studio') throw Error('Chọn app hoặc studio.');
-  const id = cp.youtube_channel_id;
-  if (!/^UC[A-Za-z0-9_-]{22}$/.test(id || '')) throw Error('Chưa có mã kênh YouTube trong checkpoint.');
+  const id = monitorIdentities().find(entry=>entry.id===channel)?.yt;
+  if (!/^UC[A-Za-z0-9_-]{22}$/.test(id || '')) throw Error('Chưa gắn mã kênh YouTube cho không gian này.');
   return {url:'https://studio.youtube.com/channel/' + id, profile, id};
 }
 

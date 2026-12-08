@@ -47,6 +47,9 @@ def unpack(archive,folder):
             if sha(dest)!=row["sha256"]:raise ValueError("Hash mismatch: "+n)
         return m
 def receive(args):
+    assigned = os.environ.get("ABYSS_BACKGROUND_CHANNEL")
+    if assigned and assigned != "robolox":
+        raise ValueError("Open the Roblox workspace before importing this review.")
     app=args.app.resolve()
     with tempfile.TemporaryDirectory(dir=app) as tmp:
         stage=Path(tmp)/"verified";stage.mkdir()
