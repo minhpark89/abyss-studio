@@ -4,28 +4,85 @@ import {randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import {requireResearch,moduleResearch,data,output} from './config.js';
 import {project,patch,save} from './store.js';
+import {reapProfileProcesses} from './browser-reaper.js';
 const {chromium}=requireResearch('playwright');
 const {readMusePage,museThreadUrl}=await moduleResearch('muse-dom.js');
 const {downloadMuseVideo}=await moduleResearch('muse-video.js');
 const {resolveBrowserExecutable}=await moduleResearch('browser-runtime.js');
-let contextPromise;export const active=new Map();
+const MUSE_PROFILE=path.join(data,'muse-profile');
+const IDLE_CLOSE_MS=Math.max(15_000,Number(process.env.ABYSS_MUSE_BROWSER_IDLE_MS||180_000));
+let contextPromise=null,inFlightPages=0,idleTimer=null,lastUsedAt=0;
+export const active=new Map();
+
+function cancelIdleClose(){
+  if(idleTimer){clearTimeout(idleTimer);idleTimer=null;}
+}
+function scheduleIdleClose(){
+  cancelIdleClose();
+  if(!contextPromise || inFlightPages>0 || active.size>0)return;
+  idleTimer=setTimeout(()=>{closeMuseBrowser().catch(()=>{});},IDLE_CLOSE_MS);
+  idleTimer.unref?.();
+}
+export function museBrowserState(){
+  return {
+    open:Boolean(contextPromise),
+    inFlightPages,
+    activeScenes:active.size,
+    idleTimeoutSec:Math.round(IDLE_CLOSE_MS/1000),
+    lastUsedAt:lastUsedAt?new Date(lastUsedAt).toISOString():null,
+    profileDir:MUSE_PROFILE,
+  };
+}
+export async function closeMuseBrowser(){
+  cancelIdleClose();
+  const pending=contextPromise;
+  contextPromise=null;
+  if(!pending)return false;
+  try{
+    const ctx=await pending;
+    await Promise.race([ctx.close(),delay(8000)]);
+  }catch{}
+  await reapProfileProcesses(MUSE_PROFILE).catch(()=>{});
+  return true;
+}
 async function context(){
-  contextPromise??=chromium.launchPersistentContext(path.join(data,'muse-profile'),{executablePath:resolveBrowserExecutable(),headless:true,viewport:{width:1360,height:900},locale:'en-US',acceptDownloads:true,args:['--disk-cache-size=33554432']}).catch(e=>{contextPromise=null;throw e;});
+  cancelIdleClose();
+  lastUsedAt=Date.now();
+  contextPromise??=chromium.launchPersistentContext(MUSE_PROFILE,{
+    executablePath:resolveBrowserExecutable(),
+    headless:true,
+    viewport:{width:1360,height:900},
+    locale:'en-US',
+    acceptDownloads:true,
+    args:['--disk-cache-size=33554432','--disable-background-mode','--disable-component-update','--disable-background-networking']
+  }).catch(e=>{contextPromise=null;throw e;});
   return contextPromise;
 }
 async function ready(p){for(let i=0;i<120;i++){const s=await p.evaluate(readMusePage);if(s.ready||s.login)return s;await delay(500);}return p.evaluate(readMusePage);}
-export async function checkConnection(){const c=await context();const p=await c.newPage();try{await p.goto('https://muse.ai/thread/new',{waitUntil:'domcontentloaded',timeout:60000});const s=await ready(p);return {ready:s.ready,login:s.login,provider:'Muse',checkedAt:new Date().toISOString()};}finally{await p.close();}}
+export async function checkConnection(){
+  inFlightPages++;
+  try{
+    const c=await context();const p=await c.newPage();
+    try{await p.goto('https://muse.ai/thread/new',{waitUntil:'domcontentloaded',timeout:60000});const s=await ready(p);return {ready:s.ready,login:s.login,provider:'Muse',checkedAt:new Date().toISOString()};}
+    finally{await p.close().catch(()=>{});}
+  }finally{
+    inFlightPages=Math.max(0,inFlightPages-1);
+    scheduleIdleClose();
+  }
+}
 export function enqueue(sceneId){
   const s=project.scenes.find(s=>s.id===sceneId);if(!s)throw Error('Cảnh không tồn tại.');
   if(s.status==='completed'||active.has(s.id)||s.status==='queued')return s;
   if(s.receipt?.attemptedAt&&!s.receipt.threadUrl)throw Error('Lần gửi trước chưa rõ kết quả. Kiểm tra lịch sử Muse; không tự gửi lại.');
   s.jobId??=randomUUID();patch(s.id,{status:'queued',error:null});tick();return s;
 }
-export function tick(){for(const s of project.scenes){if(active.size>=2)break;if(s.status!=='queued'||active.has(s.id))continue;const task=run(s).catch(e=>patch(s.id,{status:s.receipt?.attemptedAt?'needs_attention':'failed',error:e.message})).finally(()=>{active.delete(s.id);tick();});active.set(s.id,task);}}
+export function tick(){for(const s of project.scenes){if(active.size>=2)break;if(s.status!=='queued'||active.has(s.id))continue;const task=run(s).catch(e=>patch(s.id,{status:s.receipt?.attemptedAt?'needs_attention':'failed',error:e.message})).finally(()=>{active.delete(s.id);tick();scheduleIdleClose();});active.set(s.id,task);}}
 async function run(s){
+  inFlightPages++;
   patch(s.id,{status:'connecting',startedAt:s.startedAt||new Date().toISOString()});
-  const c=await context(),page=await c.newPage(),marker='Abyss scene '+s.jobId;
+  let page=null;
   try{
+    const c=await context();page=await c.newPage();const marker='Abyss scene '+s.jobId;
     await page.goto(s.receipt?.threadUrl||'https://muse.ai/thread/new',{waitUntil:'domcontentloaded',timeout:60000});
     await page.waitForFunction(()=>!!document.querySelector('textarea,[contenteditable="true"][role="textbox"]'),null,{timeout:60000});
     await ready(page);let st=await page.evaluate(readMusePage,{marker});
@@ -70,17 +127,27 @@ async function run(s){
       await delay(2500);
     }
     throw Error('Hết thời gian quan sát; Muse có thể vẫn chạy. Tiếp tục sẽ đọc cùng hội thoại.');
-  }finally{await page.close().catch(()=>{});}
+  }finally{
+    if(page)await page.close().catch(()=>{});
+    inFlightPages=Math.max(0,inFlightPages-1);
+    scheduleIdleClose();
+  }
 }
-export async function close(){if(contextPromise)await(await contextPromise).close();}
+export async function close(){return closeMuseBrowser();}
 export async function readQuota(){
- const c=await context(),page=await c.newPage();
+ inFlightPages++;
+ let page=null;
  try{
+  const c=await context();page=await c.newPage();
   await page.goto('https://muse.ai/thread/new',{waitUntil:'domcontentloaded',timeout:60000});await ready(page);
   await page.getByRole('button',{name:'Settings',exact:true}).click();
   await page.getByRole('menuitem',{name:/Settings/}).click();await page.getByText('Usage',{exact:true}).click();
   await page.getByText(/Weekly limit resets|tokens left/).first().waitFor({timeout:15000});
   const {parseMuseQuota}=await moduleResearch('muse-settings.js');const quota=parseMuseQuota(await page.locator('[role="dialog"]').innerText());
   await fs.writeFile(path.join(data,'quota-after.json'),JSON.stringify(quota,null,2));return quota;
- }finally{await page.close();}
+ }finally{
+  if(page)await page.close().catch(()=>{});
+  inFlightPages=Math.max(0,inFlightPages-1);
+  scheduleIdleClose();
+ }
 }

@@ -13,7 +13,7 @@ const save=(p,v)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSy
 const profileKey=directory=>directory==='Default'?'pc-chrome-default':'pc-chrome-profile-'+directory.split(' ')[1];
 export function availableProfiles(){
  const state=read(path.join(chromeRoot,'Local State'),{});
- return Object.entries(state.profile?.info_cache||{}).filter(([directory])=>/^(Default|Profile \d+)$/.test(directory)&&fs.existsSync(path.join(chromeRoot,directory))).map(([directory,info])=>({key:profileKey(directory),directory,name:info.name||directory}));
+ return Object.entries(state.profile?.info_cache||{}).filter(([directory])=>/^(Default|Profile \d+)$/.test(directory)&&fs.existsSync(path.join(chromeRoot,directory))).map(([directory,info])=>({key:profileKey(directory),directory,name:info.name||directory,email:typeof info.user_name==='string'?info.user_name:''}));
 }
 export function profileRegistry(){
  const old=read(registryFile,null);if(old)return old;

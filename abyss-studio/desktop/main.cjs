@@ -68,7 +68,10 @@ if(!app.requestSingleInstanceLock({mainMenu:process.argv.includes('--main-menu')
   else show();
  });
  app.on('activate',()=>show());
- app.on('before-quit',()=>{quitting=true;record();});
+ app.on('before-quit',()=>{
+  quitting=true;record();
+  fetch(studioOrigin+'/api/studio/browsers/cleanup',{method:'POST',headers:{'Content-Type':'application/json','X-Abyss-Client':'1'},body:JSON.stringify({forceAll:false}),signal:AbortSignal.timeout(1500)}).catch(()=>{});
+ });
  app.on('window-all-closed',()=>{});
  app.whenReady().then(async()=>{
   window=new BrowserWindow({title:'Abyss Studio',icon:icon(),width:1440,height:1000,minWidth:760,minHeight:600,show:false,backgroundColor:'#0c1318',autoHideMenuBar:true,webPreferences:reviewPreferences});

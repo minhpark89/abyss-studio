@@ -22,6 +22,7 @@ SYNC_DIRS = [
     "public",
     "tests",
     "scripts/codex-hooks",
+    "tools/profile-proxy",
 ]
 RELEASE_SCRIPTS = [
     "abyss-batch.mjs",

@@ -179,26 +179,231 @@
   </article>
 </section>
 <section id="chrome" hidden>
-  <article class="card"><div class="card-head"><h2>Hồ sơ theo kênh</h2><button type="button" id="chrome-add-proxy" aria-controls="chrome-network" disabled>Thêm proxy</button></div><div class="chrome-table"><table><thead><tr><th>Kênh</th><th>Hồ sơ Chrome</th><th>Mạng / proxy</th></tr></thead><tbody id="chrome-bindings"></tbody></table></div></article>
-  <article class="card"><h2 id="chrome-identity">Cấu hình kênh</h2>
-  <div class="chrome-fields"><label>Loại hồ sơ<select id="chrome-mode"><option value="existing">Hồ sơ Chrome đang dùng trên PC</option><option value="dedicated">Hồ sơ Chrome riêng của kênh</option></select></label>
-  <label id="chrome-personal">Hồ sơ trên PC<select id="chrome-profile"></select></label>
-  <div id="chrome-pc-network"><span id="chrome-connection" role="status"></span> <button type="button" id="chrome-extension">Cài tiện ích cho hồ sơ</button>
-  <div id="chrome-install" hidden><p>Trong <b id="chrome-install-name"></b>, mở <code>chrome://extensions</code>, bật <b>Chế độ dành cho nhà phát triển</b>, chọn <b>Tải tiện ích đã giải nén</b> rồi dán đường dẫn bên dưới.</p>
-  <label>Thư mục tiện ích của hồ sơ<input id="chrome-extension-path" readonly></label><button type="button" id="chrome-copy-path">Chép đường dẫn</button></div></div>
-  <div id="chrome-network" hidden>
-    <label id="chrome-reuse-field" hidden>Dùng lại proxy đã lưu<select id="chrome-reuse"></select></label>
-    <label for="chrome-proxy" id="chrome-proxy-label">Proxy</label>
-    <div class="proxy-entry"><input id="chrome-proxy" type="password" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="http://user:password@host:port" aria-describedby="chrome-proxy-help"><button type="button" id="chrome-visibility" aria-label="Hiện địa chỉ proxy" aria-pressed="false">Hiện</button></div>
-    <small id="chrome-proxy-help">Dán cả địa chỉ HTTP hoặc HTTPS có tài khoản. Với SOCKS5, nhập máy và cổng.</small>
-    <div class="proxy-options"><label>Màu nhận diện<select id="chrome-color"><option value="teal">Xanh ngọc</option><option value="blue">Xanh lam</option><option value="violet">Tím</option><option value="amber">Hổ phách</option><option value="rose">Hồng</option></select></label>
-    <span id="chrome-key-state" class="proxy-tag" hidden></span><button type="button" id="chrome-clear-proxy">Bỏ proxy</button><button type="button" id="chrome-save-network" hidden>Lưu proxy</button></div>
-    <small id="chrome-dedicated-help">Để trống để dùng mạng mặc định. Sau khi đổi địa chỉ hoặc tài khoản proxy, đóng Chrome riêng của kênh rồi mở lại từ Abyss.</small></div></div>
-  <p class="chrome-actions"><button id="chrome-save" disabled>Lưu cấu hình</button><button id="chrome-studio" disabled>Mở YouTube Studio</button><button id="chrome-google" disabled>Cấp quyền trong hồ sơ này</button><button id="chrome-reload">Tải lại cấu hình</button></p>
-  <p id="chrome-message" role="status"></p></article>
+  <div id="chrome-kpis" class="kpis cm-kpis" aria-label="Tổng quan Chrome và Proxy"></div>
+
+  <article class="card cm-workspace">
+    <div class="cm-toolbar">
+      <div class="cm-toolbar-primary">
+        <div class="cm-search-box">
+          <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#search"></use></svg>
+          <input id="chrome-search" type="search" autocomplete="off" spellcheck="false" placeholder="Tìm tên hồ sơ, kênh, thẻ tag, IP proxy…" aria-label="Tìm hồ sơ Chrome hoặc proxy">
+        </div>
+        <div class="cm-toolbar-actions">
+          <button type="button" id="chrome-btn-create" class="btn-primary"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#plus"></use></svg> Tạo Chrome riêng</button>
+          <button type="button" id="chrome-btn-link-pc"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#chrome"></use></svg> Gắn hồ sơ PC</button>
+          <button type="button" id="chrome-btn-check-all"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#qa-shield"></use></svg> Kiểm tra tất cả proxy</button>
+          <button type="button" id="chrome-reload" class="cm-icon-btn" title="Tải lại danh sách hồ sơ" aria-label="Tải lại danh sách hồ sơ"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#refresh"></use></svg></button>
+        </div>
+      </div>
+      <div class="cm-toolbar-filters">
+        <div class="cm-filter-pills" role="group" aria-label="Lọc hồ sơ Chrome">
+          <button type="button" class="cm-pill" data-cm-filter="bound" aria-pressed="true">Kênh của tôi <span class="cm-pill-count" data-cm-count="bound">0</span></button>
+          <button type="button" class="cm-pill" data-cm-filter="all" aria-pressed="false">Tất cả <span class="cm-pill-count" data-cm-count="all">0</span></button>
+          <button type="button" class="cm-pill" data-cm-filter="running" aria-pressed="false">Đang mở <span class="cm-pill-count" data-cm-count="running">0</span></button>
+          <button type="button" class="cm-pill" data-cm-filter="dedicated" aria-pressed="false">Chrome riêng <span class="cm-pill-count" data-cm-count="dedicated">0</span></button>
+          <button type="button" class="cm-pill" data-cm-filter="existing" aria-pressed="false">Hồ sơ PC <span class="cm-pill-count" data-cm-count="existing">0</span></button>
+          <button type="button" class="cm-pill" data-cm-filter="proxied" aria-pressed="false">Có proxy <span class="cm-pill-count" data-cm-count="proxied">0</span></button>
+        </div>
+        <div class="cm-live-meta">
+          <span id="chrome-live-indicator" class="cm-live-badge" title="Tự động cập nhật trạng thái mở/đóng và RAM mỗi 5 giây khi đang xem mục này"><i></i> Trực tiếp · 5s</span>
+        </div>
+      </div>
+    </div>
+
+    <p id="chrome-message" class="cm-feedback" role="status" aria-live="polite"></p>
+
+    <div class="cm-table-wrap">
+      <table class="cm-table">
+        <thead>
+          <tr>
+            <th class="cm-col-profile">Trạng thái &amp; Hồ sơ</th>
+            <th class="cm-col-proxy">Proxy &amp; Kiểm tra IP</th>
+            <th class="cm-col-actions">Mở / Đóng &amp; Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="chrome-tbody">
+          <tr><td colspan="3" class="cm-empty-cell">Đang tải danh sách hồ sơ Chrome &amp; proxy…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <details class="card cm-codex-card" id="chrome-codex-guide">
+    <summary>
+      <span class="cm-codex-title"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#qa-shield"></use></svg> Ủy quyền Codex cho YouTube Studio · Kiến trúc 2 tầng an toàn (Chỉ nháp)</span>
+      <span id="chrome-codex-summary" class="cm-codex-pill">0 hồ sơ bật Chỉ nháp</span>
+    </summary>
+    <div class="cm-codex-body">
+      <div class="cm-codex-grid">
+        <div class="cm-codex-tier">
+          <span class="badge b-public">Tầng 1 · Ưu tiên (0 rủi ro bot)</span>
+          <h3>YouTube Data API v3 (OAuth chính thức)</h3>
+          <p>Dùng cho mọi thao tác có API chính thức: tải video chế độ <code>private</code>/<code>unlisted</code>, cập nhật tiêu đề, mô tả, chapters, thẻ tags, thumbnail chính, phụ đề SRT và hẹn lịch xuất bản.</p>
+        </div>
+        <div class="cm-codex-tier">
+          <span class="badge b-scheduled">Tầng 2 · Bổ sung trên Studio UI</span>
+          <h3>Chrome riêng bật chế độ Chỉ nháp (<code>draft_only</code>)</h3>
+          <p>Dùng cho phần chỉ có trên giao diện YouTube Studio: A/B Test Thumbnail/Title, End Screens, Info Cards, chuẩn bị Bản nháp (Drafts) và gắn nhãn nội dung tổng hợp.</p>
+        </div>
+      </div>
+      <ul class="cm-codex-rules">
+        <li><strong>Bảo vệ tuyệt đối Chrome cá nhân PC (<code>Profile 30/33</code>):</strong> Chế độ Codex bị khóa cứng <code>Tắt</code> trên mọi hồ sơ PC — không bao giờ tự đóng, không xóa, không chép cookie.</li>
+        <li><strong>Cách ly 1 kênh · 1 Chrome riêng · 1 IP cố định:</strong> Chỉ chạy trên thư mục <code>%LOCALAPPDATA%\AbyssStudio\ChannelChrome\&lt;id&gt;</code> khi cửa sổ đó đang đóng để tránh xung đột dữ liệu.</li>
+        <li><strong>Cổng dừng an toàn bắt buộc:</strong> Codex lập tức dừng và trả về bảng này nếu gặp màn hình đăng nhập Google, 2FA, passkey hoặc CAPTCHA; tuyệt đối chặn nút <strong>Công khai (Publish)</strong> để chủ kênh duyệt và đăng thủ công.</li>
+      </ul>
+    </div>
+  </details>
+
   <details class="card" id="chrome-consent"><summary>Kết nối Google <span id="chrome-auth-state"></span></summary><p>Dán liên kết vào thanh địa chỉ của hồ sơ đang quản lý kênh. Khi xác nhận xong, app dùng quyền đọc để đồng bộ số liệu.</p><button type="button" data-google-here>Tiếp tục với Google trong tab này</button> <button type="button" data-consent-copy>Chép liên kết Google</button>
   <div data-consent-box hidden><label>Liên kết cấp quyền <input type="text" readonly spellcheck="false"></label></div>
   <span data-consent-status role="status" aria-live="polite"></span><form data-google-return></form></details>
+
+  <article class="card" id="chrome-reaper-card"><div class="card-head"><h2>Trình duyệt nền Abyss (Chống treo RAM)</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="chrome-reaper-refresh" class="quiet">Kiểm tra lại</button><button type="button" id="chrome-reaper-clean" class="btn-primary">Dọn trình duyệt nền Abyss</button></div></div><p id="chrome-reaper-summary" class="sub" role="status">Đang kiểm tra tiến trình Playwright/Chromium nền của Abyss…</p><small class="muted">Tự động dọn tiến trình Playwright mồ côi mỗi 5 phút &amp; tự đóng Muse browser sau 3 phút rảnh. Tuyệt đối không đụng Chrome cá nhân. Mẹo: tắt mục "Tiếp tục chạy ứng dụng nền khi đóng Chrome" tại <code>chrome://settings/system</code> để Chrome cá nhân nhả RAM ngay khi tắt.</small></article>
+
+  <dialog id="chrome-create-dialog" class="cm-dialog" aria-labelledby="cm-create-title">
+    <form id="chrome-create-form" class="cm-dialog-shell" novalidate>
+      <div class="cm-dialog-head">
+        <div>
+          <p class="overline">HỒ SƠ CÁCH LY</p>
+          <h2 id="cm-create-title">Tạo hồ sơ Chrome riêng</h2>
+        </div>
+        <button type="button" class="cm-icon-btn" data-cm-close-dialog aria-label="Đóng hộp thoại">✕</button>
+      </div>
+      <div class="cm-dialog-body">
+        <div class="cm-form-grid">
+          <label class="cm-field">Tên hồ sơ *
+            <input id="cm-create-name" name="name" maxlength="80" required placeholder="vd: Abyss Fieldnotes · US">
+          </label>
+          <label class="cm-field">Mã thư mục (tùy chọn)
+            <input id="cm-create-id" name="id" maxlength="48" spellcheck="false" placeholder="Tự tạo từ tên, vd: af-studio-us">
+          </label>
+          <label class="cm-field">Gắn với kênh Abyss
+            <select id="cm-create-channel" name="channelId"></select>
+          </label>
+          <label class="cm-field">Ủy quyền Codex Studio
+            <select id="cm-create-codex" name="codexAutomation">
+              <option value="off">Tắt (Mặc định)</option>
+              <option value="draft_only">Chỉ nháp (draft_only)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="cm-proxy-box">
+          <div class="cm-proxy-box-head">
+            <strong>Proxy cố định (tùy chọn)</strong>
+            <select id="cm-create-reuse" aria-label="Dùng lại proxy đã lưu" hidden></select>
+          </div>
+          <div class="cm-proxy-input-row">
+            <input id="cm-create-proxy" name="proxy" type="password" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="host:port:user:pass hoặc http://user:pass@host:port hoặc socks5://...">
+            <button type="button" id="cm-create-vis" aria-pressed="false">Hiện</button>
+            <button type="button" id="cm-create-check">Check thử</button>
+          </div>
+          <small id="cm-create-proxy-hint" class="cm-hint">Hỗ trợ dán nhanh <code>host:port:user:pass</code>, <code>host:port</code>, <code>http://</code>, <code>https://</code>, <code>socks5://</code>. Để trống để dùng mạng trực tiếp.</small>
+          <div id="cm-create-check-result" class="cm-check-preview" hidden></div>
+          <div class="cm-color-row">
+            <span class="cm-field-label">Màu nhận diện</span>
+            <div class="cm-swatches" id="cm-create-colors" role="radiogroup" aria-label="Màu proxy"></div>
+            <input type="hidden" id="cm-create-color" name="proxyColor" value="teal">
+          </div>
+        </div>
+
+        <div class="cm-form-grid">
+          <label class="cm-field">Thẻ tag (cách nhau bởi dấu phẩy)
+            <input id="cm-create-tags" name="tags" maxlength="160" placeholder="vd: us, residential, studio">
+          </label>
+          <label class="cm-field">Ghi chú ngắn
+            <input id="cm-create-note" name="note" maxlength="240" placeholder="Nhà cung cấp proxy, hạn gia hạn, lưu ý…">
+          </label>
+        </div>
+        <p id="cm-create-error" class="cm-dialog-error" role="alert" hidden></p>
+      </div>
+      <div class="cm-dialog-foot">
+        <button type="button" data-cm-close-dialog>Hủy</button>
+        <button type="submit" id="cm-create-submit" class="btn-primary">Tạo Chrome riêng</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="chrome-link-pc-dialog" class="cm-dialog" aria-labelledby="cm-link-pc-title">
+    <form id="chrome-link-pc-form" class="cm-dialog-shell" novalidate>
+      <div class="cm-dialog-head">
+        <div>
+          <p class="overline">CHROME CÁ NHÂN TRÊN PC</p>
+          <h2 id="cm-link-pc-title">Gắn hồ sơ Chrome trên PC vào kênh</h2>
+        </div>
+        <button type="button" class="cm-icon-btn" data-cm-close-dialog aria-label="Đóng hộp thoại">✕</button>
+      </div>
+      <div class="cm-dialog-body">
+        <div class="cm-safety-callout">
+          <strong>An toàn Chrome cá nhân:</strong> Hồ sơ trên PC dùng chung tiến trình <code>Google\Chrome\User Data</code> nên Abyss Studio <strong>không bao giờ tự đóng</strong>, <strong>không xóa</strong> và luôn khóa <code>Codex: Tắt</code> để bảo vệ toàn bộ tab cá nhân.
+        </div>
+        <div class="cm-form-grid">
+          <label class="cm-field">Hồ sơ Chrome có trên PC *
+            <select id="cm-link-pc-profile" name="profileId" required></select>
+          </label>
+          <label class="cm-field">Gắn với kênh Abyss
+            <select id="cm-link-pc-channel" name="channelId"></select>
+          </label>
+          <label class="cm-field">Tên hiển thị (tùy chọn)
+            <input id="cm-link-pc-name" name="name" maxlength="80" placeholder="Giữ nguyên tên hồ sơ Chrome nếu để trống">
+          </label>
+          <label class="cm-field">Thẻ tag
+            <input id="cm-link-pc-tags" name="tags" maxlength="160" placeholder="vd: personal, vn">
+          </label>
+        </div>
+        <label class="cm-field">Ghi chú
+          <input id="cm-link-pc-note" name="note" maxlength="240" placeholder="Ghi chú nhận diện hồ sơ PC này…">
+        </label>
+        <div class="cm-proxy-box">
+          <div class="cm-proxy-box-head">
+            <strong>Proxy cho hồ sơ PC (qua tiện ích Abyss Proxy)</strong>
+            <select id="cm-link-pc-reuse" aria-label="Dùng lại proxy đã lưu" hidden></select>
+          </div>
+          <div class="cm-proxy-input-row">
+            <input id="cm-link-pc-proxy" name="proxy" type="password" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="Để nguyên hoặc dán proxy mới (host:port:user:pass)…">
+            <button type="button" id="cm-link-pc-vis" aria-pressed="false">Hiện</button>
+            <button type="button" id="cm-link-pc-check">Check thử</button>
+          </div>
+          <small id="cm-link-pc-proxy-hint" class="cm-hint">Chỉ đổi proxy nếu bạn muốn áp dụng tiện ích Abyss Proxy cho hồ sơ PC này.</small>
+          <div id="cm-link-pc-check-result" class="cm-check-preview" hidden></div>
+          <div class="cm-color-row">
+            <span class="cm-field-label">Màu nhận diện</span>
+            <div class="cm-swatches" id="cm-link-pc-colors" role="radiogroup" aria-label="Màu proxy"></div>
+            <input type="hidden" id="cm-link-pc-color" name="proxyColor" value="teal">
+          </div>
+        </div>
+        <p id="cm-link-pc-error" class="cm-dialog-error" role="alert" hidden></p>
+      </div>
+      <div class="cm-dialog-foot">
+        <button type="button" data-cm-close-dialog>Hủy</button>
+        <button type="submit" id="cm-link-pc-submit" class="btn-primary">Lưu liên kết hồ sơ PC</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="chrome-delete-dialog" class="cm-dialog cm-dialog-sm" aria-labelledby="cm-delete-title">
+    <form id="chrome-delete-form" class="cm-dialog-shell" novalidate>
+      <div class="cm-dialog-head">
+        <div>
+          <p class="overline">XÓA HỒ SƠ CHROME RIÊNG</p>
+          <h2 id="cm-delete-title">Xác nhận xóa hồ sơ</h2>
+        </div>
+        <button type="button" class="cm-icon-btn" data-cm-close-dialog aria-label="Đóng hộp thoại">✕</button>
+      </div>
+      <div class="cm-dialog-body">
+        <p id="cm-delete-desc"></p>
+        <label class="cm-check-row">
+          <input type="checkbox" id="cm-delete-datadir">
+          <span>Xóa vĩnh viễn luôn thư mục dữ liệu trình duyệt trên ổ đĩa (mất cookie, lịch sử và phiên đăng nhập Google của hồ sơ này).</span>
+        </label>
+        <p id="cm-delete-error" class="cm-dialog-error" role="alert" hidden></p>
+      </div>
+      <div class="cm-dialog-foot">
+        <button type="button" data-cm-close-dialog>Hủy</button>
+        <button type="submit" id="cm-delete-submit" class="cm-btn-danger">Xóa hồ sơ</button>
+      </div>
+    </form>
+  </dialog>
 </section>
 <section id="analytics" hidden>
   <article class="card"><h2 id="analytics-state">Kết nối YouTube</h2><p id="analytics-hint" class="sub"></p>

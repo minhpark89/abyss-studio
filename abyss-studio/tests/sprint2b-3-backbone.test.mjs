@@ -381,3 +381,42 @@ test('Radar Visual Evidence Dossier builds offline/cached verdicts and attaches 
     fs.rmSync(tmpData, {recursive: true, force: true});
   }
 });
+
+test('Abyss Browser Reaper strictly isolates Playwright orphans, never touches personal Chrome, and Proxy Worker backs off cleanly', async () => {
+  const {isAbyssOwnedBrowserProcess} = await import('../lib/browser-reaper.js');
+  const fakeData = 'E:\\YOUTUBE\\abyss-studio\\data';
+
+  // Must match Abyss Playwright orphans in channel-browsers or muse-profile
+  assert.equal(isAbyssOwnedBrowserProcess({
+    executablePath: 'C:\\Users\\PV\\AppData\\Local\\ms-playwright\\chromium-1248\\chrome-win64\\chrome.exe',
+    commandLine: '"C:\\Users\\PV\\AppData\\Local\\ms-playwright\\chromium-1248\\chrome-win64\\chrome.exe" --type=renderer --user-data-dir="E:\\YOUTUBE\\abyss-studio\\data\\channel-browsers\\abyss-fieldnotes"',
+  }, {dataDir: fakeData}), true);
+
+  assert.equal(isAbyssOwnedBrowserProcess({
+    executablePath: 'C:\\Users\\PV\\AppData\\Local\\ms-playwright\\chromium-1248\\chrome-win64\\chrome.exe',
+    commandLine: '"chrome.exe" --user-data-dir="E:\\YOUTUBE\\abyss-studio\\data\\muse-profile"',
+  }, {dataDir: fakeData}), true);
+
+  // Must NEVER match personal Google Chrome, Edge, or unrelated user-data-dir
+  assert.equal(isAbyssOwnedBrowserProcess({
+    executablePath: 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    commandLine: '"chrome.exe" --profile-directory="Profile 30" --user-data-dir="E:\\YOUTUBE\\abyss-studio\\data\\channel-browsers\\abyss-fieldnotes"',
+  }, {dataDir: fakeData}), false);
+
+  assert.equal(isAbyssOwnedBrowserProcess({
+    executablePath: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    commandLine: '"msedge.exe" --user-data-dir="E:\\YOUTUBE\\abyss-studio\\data\\muse-profile"',
+  }, {dataDir: fakeData}), false);
+
+  assert.equal(isAbyssOwnedBrowserProcess({
+    executablePath: 'C:\\Users\\PV\\AppData\\Local\\ms-playwright\\chromium-1248\\chrome-win64\\chrome.exe',
+    commandLine: '"chrome.exe" --user-data-dir="C:\\chrome-debug"',
+  }, {dataDir: fakeData}), false);
+
+  // Proxy worker must not wake Chrome every 30s and must only invoke recoveryHost when proxy is active
+  const workerSrc = fs.readFileSync(path.join(studioRoot, 'tools/profile-proxy/worker.js'), 'utf8');
+  assert.doesNotMatch(workerSrc, /periodInMinutes\s*:\s*0\.5/, 'worker.js must not poll every 30s');
+  assert.match(workerSrc, /canRestore\s*&&\s*proxyActive/, 'worker.js must gate native restore on active proxy');
+  const museSrc = fs.readFileSync(path.join(studioRoot, 'lib/muse.js'), 'utf8');
+  assert.match(museSrc, /export async function closeMuseBrowser/, 'lib/muse.js must export closeMuseBrowser with idle close');
+});

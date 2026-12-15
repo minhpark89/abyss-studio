@@ -1,8 +1,9 @@
 /* Native production board runs independently of the sealed legacy pilot store. */
 import http from 'node:http';
 import {channelMonitor,monitorWorkspaces,refreshChannel,linkMonitorChannel,saveChannelWorkplan} from './lib/channel-monitor.js';
-import {chromeSettings,saveChrome,openChrome,savePcProxy,preparePcExtension,pcNetwork,studioLaunchStatus} from './lib/channel-chrome.js';
-import {authorizeProfile,reportProfile} from './lib/profile-proxy.js';
+import {chromeSettingsWithLive,liveChromeStatus,saveChrome,openChrome,closeChromeProfile,savePcProxy,preparePcExtension,pcNetwork,studioLaunchStatus,createDedicatedProfile,updateInventoryProfile,deleteDedicatedProfile,checkProfileProxy,channelBridgeStats,closeAllChannelBridges} from './lib/channel-chrome.js';
+import {authorizeProfile,reportProfile,closeAllProfileRelays,profileRelayStats,syncInstalledProxyWorkers} from './lib/profile-proxy.js';
+import {activeChannelProfiles,inspectAbyssBrowsers,reapAbyssBrowsers,startBrowserReaper} from './lib/browser-reaper.js';
 import {dailyReport, youtubeAction, youtubeStatus} from './lib/youtube-dashboard.js';
 import {renderFile} from './lib/render-file.js';
 import {pathToFileURL} from 'node:url';
@@ -329,7 +330,7 @@ const server=http.createServer(async(req,res)=>{
     return json(res,{error:'Phương thức không hợp lệ.'},405);
   }
   const companion=host==='127.0.0.1:4321' && ['http://127.0.0.1:4320','http://localhost:4320'].includes(req.headers.origin) &&
-    ['/channel-chrome.js','/api/studio/channel-chrome','/api/studio/channel-chrome/open','/api/studio/channel-chrome/profile','/api/studio/channel-chrome/extension','/api/studio/youtube','/api/studio/youtube/report'].includes(route);
+    (route.startsWith('/api/studio/channel-chrome') || ['/channel-chrome.js','/api/studio/youtube','/api/studio/youtube/report'].includes(route));
   if(companion){
     res.setHeader('Access-Control-Allow-Origin',req.headers.origin);
     res.setHeader('Vary','Origin');
@@ -356,10 +357,24 @@ const server=http.createServer(async(req,res)=>{
    let input;
    try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
    if(route==='/api/studio/control-room/workplan'){const out=saveChannelWorkplan(input);studioBus.emit('monitor.changed',{channel:input.channel,reason:'workplan'});return json(res,out);}
-   if(route==='/api/studio/channel-chrome'){const out=saveChrome(input);studioBus.emit('monitor.changed',{channel:input.channel,reason:'chrome'});return json(res,out);}
-   if(route==='/api/studio/channel-chrome/profile'){const out=savePcProxy(input);studioBus.emit('monitor.changed',{reason:'proxy'});return json(res,out);}
+   if(route==='/api/studio/channel-chrome'){const out=saveChrome(input);studioBus.emit('monitor.changed',{channel:input.channel,reason:'chrome'});return json(res,await chromeSettingsWithLive(out.channel.id));}
+   if(route==='/api/studio/channel-chrome/profile'){const out=savePcProxy(input);studioBus.emit('monitor.changed',{reason:'proxy'});return json(res,await chromeSettingsWithLive(out.channel.id));}
    if(route==='/api/studio/channel-chrome/extension')return json(res,preparePcExtension(input.profile,server.address().port));
-   if(route==='/api/studio/channel-chrome/open')return json(res,await openChrome(input,server.address().port));
+   if(route==='/api/studio/channel-chrome/open'){const out=await openChrome(input,server.address().port);studioBus.emit('monitor.changed',{channel:out.channel,reason:'chrome-open'});return json(res,out);}
+   if(route==='/api/studio/channel-chrome/close'){const out=await closeChromeProfile(input);studioBus.emit('monitor.changed',{profileId:out.profileId,reason:'chrome-close'});return json(res,out);}
+   if(route==='/api/studio/channel-chrome/profiles/create'){const out=await createDedicatedProfile(input);studioBus.emit('monitor.changed',{channel:input.channelId||input.channel||null,reason:'chrome-create'});return json(res,out,201);}
+   if(route==='/api/studio/channel-chrome/profiles/update'){const out=await updateInventoryProfile(input);studioBus.emit('monitor.changed',{channel:input.channelId||input.channel||null,reason:'chrome-update'});return json(res,out);}
+   if(route==='/api/studio/channel-chrome/profiles/delete'){const out=await deleteDedicatedProfile(input);studioBus.emit('monitor.changed',{channel:input.channel||null,reason:'chrome-delete'});return json(res,out);}
+   if(route==='/api/studio/channel-chrome/proxy-check'){return json(res,await checkProfileProxy({proxy:input.proxy,profileId:input.profileId,profileIds:input.profileIds,saveResult:input.saveResult,timeoutMs:input.timeoutMs,channel:input.channel}));}
+   if(route==='/api/studio/browsers/cleanup'){
+    const forceAll=input.forceAll!==false;
+    let museClosed=false;
+    if(forceAll){try{const m=await import('./lib/muse.js');museClosed=await m.closeMuseBrowser();}catch{}}
+    const reaped=await reapAbyssBrowsers({forceAll,includeStale:true,activeProfiles:activeChannelProfiles});
+    const closedRelays=forceAll?(await closeAllProfileRelays())+(await closeAllChannelBridges()):0;
+    const after=await inspectAbyssBrowsers({activeProfiles:activeChannelProfiles});
+    return json(res,{ok:true,museClosed,closedRelays,...reaped,remaining:after});
+   }
    if(route==='/api/studio/control-room/published-media'){const out=await publishedMedia(input);studioBus.emit('monitor.changed',{channel:input.channel,reason:'published-media'});return json(res,out);}
    if(route==='/api/studio/control-room/link'){const out=linkMonitorChannel(input.channel,input.youtube,input.expected);studioBus.emit('monitor.changed',{channel:input.channel,reason:'link'});return json(res,out);}
    if(route==='/api/studio/control-room/sync'){const out=await refreshChannel(input.channel);studioBus.emit('monitor.changed',{channel:input.channel,reason:'sync'});return json(res,out);}
@@ -410,8 +425,19 @@ const server=http.createServer(async(req,res)=>{
    const params=new URL(req.url,'http://'+host).searchParams;
    return json(res,await channelMonitor(params.get('channel'),params.get('day')));
   }
-  if(route==='/api/studio/channel-chrome')return json(res,chromeSettings(new URL(req.url,'http://'+host).searchParams.get('channel')));
+  if(route==='/api/studio/channel-chrome'){
+   const params=new URL(req.url,'http://'+host).searchParams;
+   return json(res,await chromeSettingsWithLive(params.get('channel'),{fresh:params.get('fresh')==='1'}));
+  }
+  if(route==='/api/studio/channel-chrome/live'){
+   const params=new URL(req.url,'http://'+host).searchParams;
+   return json(res,await liveChromeStatus({fresh:params.get('fresh')==='1'}));
+  }
   if(route==='/api/studio/channel-chrome/launch-status')return json(res,studioLaunchStatus(new URL(req.url,'http://'+host).searchParams));
+  if(route==='/api/studio/browsers/background'){
+   const browsers=await inspectAbyssBrowsers({activeProfiles:activeChannelProfiles});
+   return json(res,{...browsers,relays:profileRelayStats(),bridges:channelBridgeStats()});
+  }
   if(route==='/chrome-studio'){
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
@@ -476,6 +502,19 @@ const server=http.createServer(async(req,res)=>{
  }catch(error){if(!res.headersSent)json(res,{error:error.message},error.status||400);else res.destroy();}
 });
 const bindHost=process.env.ABYSS_BIND_HOST||(role==='standalone'?'127.0.0.1':'0.0.0.0');
+const browserReaper=startBrowserReaper({getActiveProfiles:()=>activeChannelProfiles,logger:msg=>console.log(msg)});
+try{const refreshed=syncInstalledProxyWorkers();if(refreshed)console.log(`[profile-proxy] Updated ${refreshed} installed proxy worker(s) to adaptive sleep mode.`);}catch{}
+async function gracefulBrowserCleanup(){
+ browserReaper.stop();
+ await Promise.allSettled([
+  closeAllProfileRelays(),
+  closeAllChannelBridges(),
+  reapAbyssBrowsers({forceAll:false,includeStale:true,activeProfiles:activeChannelProfiles}),
+ ]);
+}
+for(const sig of ['SIGINT','SIGTERM']){
+ process.once(sig,()=>{gracefulBrowserCleanup().finally(()=>process.exit(0));});
+}
 server.listen(Number(process.env.NATIVE_STUDIO_PORT||4320),bindHost,()=>{
  const url='http://127.0.0.1:'+server.address().port;
  studioBus.startWatchers();
