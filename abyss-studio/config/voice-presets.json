@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "policy": {
+    "cost_usd": 0,
+    "loudnorm_target_lufs": -14.0,
+    "true_peak_max_dbtp": -1.2,
+    "room_tone_dbfs": -54.0,
+    "forbid_digital_zero_ms": 150,
+    "forbid_silenceremove_flat_pause": true
+  },
+  "channels": {
+    "abyss-fieldnotes": {
+      "language": "en-US",
+      "archetype": "Deep-Sea Mystery Field Narrator",
+      "distinct_voice_recipe": {"am_michael": 0.86, "af_heart": 0.14},
+      "default_emotion": "curious",
+      "primary_arc": ["whisper", "curious", "tense", "warm_reveal"],
+      "engine_laptop": "kokoro_blend",
+      "engine_pc247": "qwen3_tts_1.7b",
+      "upgrade_laptop": "chatterbox_turbo",
+      "qa_gates": {"min_stsd": 2.4, "min_lra": 3.2, "min_rate_cv": 0.10, "min_expressiveness": 80},
+      "pause_scale": 1.08
+    },
+    "weather-casebook": {
+      "language": "en-US",
+      "archetype": "Forensic Storm Investigator (Distinct Grittier Cadence)",
+      "distinct_voice_recipe": {"am_michael": 0.96, "af_heart": 0.04},
+      "default_emotion": "tense",
+      "primary_arc": ["tense", "urgent_action", "calm", "warm_reveal"],
+      "engine_laptop": "kokoro_blend",
+      "engine_pc247": "qwen3_tts_1.7b",
+      "upgrade_laptop": "chatterbox_turbo",
+      "qa_gates": {"min_stsd": 2.5, "min_lra": 3.5, "min_rate_cv": 0.11, "min_expressiveness": 80},
+      "pause_scale": 1.05
+    },
+    "second-bell": {
+      "language": "en-US",
+      "archetype": "Intimate Human Drama Storyteller",
+      "distinct_voice_recipe": {"am_michael": 0.72, "af_heart": 0.28},
+      "default_emotion": "warm_reveal",
+      "primary_arc": ["calm", "tense", "warm_reveal", "whisper"],
+      "engine_laptop": "kokoro_blend",
+      "engine_pc247": "qwen3_tts_1.7b",
+      "upgrade_laptop": "chatterbox_turbo",
+      "qa_gates": {"min_stsd": 2.6, "min_lra": 4.0, "min_rate_cv": 0.12, "min_expressiveness": 82},
+      "pause_scale": 1.15
+    },
+    "pip-and-plunk": {
+      "language": "en-US",
+      "archetype": "Bright Playful Physics Host",
+      "distinct_voice_recipe": {"am_michael": 0.55, "af_heart": 0.45},
+      "default_emotion": "comedic_dry",
+      "primary_arc": ["curious", "comedic_dry", "urgent_action"],
+      "engine_laptop": "kokoro_blend",
+      "engine_pc247": "kokoro_blend",
+      "upgrade_laptop": "kokoro_blend",
+      "qa_gates": {"min_stsd": 2.2, "min_lra": 3.0, "min_rate_cv": 0.10, "min_expressiveness": 78},
+      "pause_scale": 0.92
+    },
+    "robolox": {
+      "language": "vi-VN",
+      "archetype": "Vietnamese Cinematic Short-Story Narrator (Multi-Emotion Bank)",
+      "emotion_ref_bank": ["calm_story", "tense_mystery", "urgent_action", "warm_ending"],
+      "default_emotion": "comedic_dry",
+      "primary_arc": ["curious", "comedic_dry", "tense", "urgent_action", "warm_reveal"],
+      "engine_laptop": "f5_tts_vi",
+      "engine_pc247": "f5_tts_vi",
+      "upgrade_laptop": "vieneu_tts",
+      "qa_gates": {"min_stsd": 3.0, "min_lra": 4.5, "min_rate_cv": 0.12, "min_expressiveness": 82},
+      "pause_scale": 0.94,
+      "speed_cap": 1.12
+    },
+    "drama-action": {
+      "language": "en-US",
+      "secondary_languages": ["vi-VN", "es-ES"],
+      "archetype": "High-Stakes Action Thriller & Confrontation Cinema",
+      "distinct_voice_recipe": {"am_michael": 0.90, "af_heart": 0.10},
+      "default_emotion": "tense",
+      "primary_arc": ["whisper", "tense", "gruff_anger", "urgent_action", "warm_reveal"],
+      "engine_laptop": "kokoro_blend",
+      "engine_pc247": "qwen3_tts_1.7b",
+      "dialogue_engine_pc247": "dia_16b",
+      "upgrade_laptop": "chatterbox_turbo",
+      "qa_gates": {"min_stsd": 3.0, "min_lra": 4.5, "min_rate_cv": 0.13, "min_expressiveness": 85},
+      "pause_scale": 1.00
+    }
+  }
+}

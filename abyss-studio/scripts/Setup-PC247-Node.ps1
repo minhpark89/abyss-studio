@@ -78,6 +78,19 @@ if (-not $DryRun) {
   Write-Host "`n[DRY-RUN] Se ghi cau hinh tai: $envFile" -ForegroundColor Yellow
 }
 
+# 5.5 Allow Tailscale CGNAT subnet (100.64.0.0/10) ONLY on TCP 4320 for Hub/Hybrid (never public internet!)
+if (($Role -in @('hybrid', 'hub')) -and -not $DryRun) {
+  $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+  if ($isAdmin) {
+    netsh advfirewall firewall delete rule name="Abyss Studio Tailscale Hub" 2>$null | Out-Null
+    netsh advfirewall firewall add rule name="Abyss Studio Tailscale Hub" dir=in action=allow protocol=TCP localport=4320 remoteip=100.64.0.0/10 | Out-Null
+    Write-Host "[OK] Da mo Firewall chi rieng mang Tailscale (100.64.0.0/10) cho cong 4320." -ForegroundColor Green
+  } else {
+    Write-Host "[LUU Y] Neu Laptop chua truy cap duoc cong 4320 qua Tailscale, chay 1 lan (Run as Admin):" -ForegroundColor Yellow
+    Write-Host '  netsh advfirewall firewall add rule name="Abyss Studio Tailscale Hub" dir=in action=allow protocol=TCP localport=4320 remoteip=100.64.0.0/10' -ForegroundColor Gray
+  }
+}
+
 # 6. Optional 07:30 Semi-Auto Daily Radar & Autopilot Scheduled Task
 if ($InstallDailyAutopilot -and -not $DryRun) {
   $taskScript = Join-Path $studioRoot 'scripts\install-daily-autopilot.ps1'

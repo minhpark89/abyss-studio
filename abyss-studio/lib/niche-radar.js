@@ -25,6 +25,7 @@ const DEFAULT_SEEDS = {
   'second-bell': ['short thriller film twist', 'one room mystery short film', 'quiet suspense short story', 'psychological short film ending'],
   'pip-and-plunk': ['satisfying physics simulation', 'bouncing ball multiplies', 'ball escaping circle simulation', 'marble race physics'],
   'robolox': ['roblox short film story', 'roblox mystery animation', 'phim ngan roblox cam dong', 'roblox cinematic story', 'truyen ngan roblox bi an'],
+  'drama-action': ['action short film twist ending', 'intense thriller short film 10 minutes', 'undercover betrayal short film', 'heist escape short movie', 'revenge action mini drama'],
   '_new-niches': ['aviation black box mystery', 'engineering disaster explained', 'microscopic world documentary', 'shipwreck mystery deep ocean', 'space anomaly documentary'],
 };
 

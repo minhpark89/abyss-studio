@@ -268,7 +268,7 @@ def compile_blueprint(
         cur_speaker = speaker
         line = raw
         spk_m = SPEAKER_RE.match(line)
-        if spk_m:
+        if spk_m and spk_m.group("spk").lower() not in EMOTION_PROFILES:
             cur_speaker = spk_m.group("spk")
             line = line[spk_m.end():].strip()
 

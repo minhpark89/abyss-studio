@@ -183,7 +183,7 @@ def mix_with_sidechain_bgm(ff: str, voice_wav: Path, music_path: Path, out_mix: 
     )
 
 
-def master_episode(blueprint_path: Path, beats_dir: Path, out_dir: Path, music_path: Path | None = None) -> dict:
+def master_episode(blueprint_path: Path, beats_dir: Path, out_dir: Path, music_path: Path | None = None, enable_synth_breath: bool = False) -> dict:
     ff = resolve_ffmpeg()
     if not ff:
         raise RuntimeError("Không tìm thấy FFmpeg để master giọng đọc.")
@@ -216,14 +216,16 @@ def master_episode(blueprint_path: Path, beats_dir: Path, out_dir: Path, music_p
             total_samples += len(samples) + pause_n
         total_samples += int(0.35 * SR)  # natural room-tone tail
 
-        # Continuous -54 dBFS studio room-tone bed (ZERO digital silence anywhere)
-        timeline = synth_room_tone(total_samples, SR, level_db=-54.0)
+        # Ultra-quiet -60 dBFS studio room-tone bed (ZERO digital silence, ZERO audible hiss)
+        timeline = synth_room_tone(total_samples, SR, level_db=-60.0)
         cursor = int(0.25 * SR)
         timing_rows = []
         srt_lines = []
 
         for idx, (b, samples, pause_n) in enumerate(clips):
-            if b.get("breath_before"):
+            # Disabled by default: filtered white-noise breath puffs sound artificial like mic-blowing.
+            # Real breaths should come natively from neural TTS (Chatterbox/Qwen3/Dia) or real samples.
+            if enable_synth_breath and b.get("breath_before"):
                 br = synth_soft_breath(b["breath_before"], SR, seed=idx + 11)
                 br_start = max(0, cursor - len(br) - int(0.03 * SR))
                 br_end = min(total_samples, br_start + len(br))

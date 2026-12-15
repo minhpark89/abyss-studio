@@ -1,0 +1,34 @@
+{
+  "slug": "drama-action",
+  "name": "Drama & Action Lab",
+  "prefix": "DA",
+  "date": "2026-12-15",
+  "episode": "DA01",
+  "title": "Zero Dark Pier (Pilot Hook & Voice Benchmark)",
+  "language": "en-US",
+  "market": "US",
+  "status": "DA01 · Đã khởi tạo khung Kênh #6 Drama & Action (ưu tiên chạy 24/7 trên PC desktop-i7k27on 100.65.133.58) cùng bộ giọng cảm xúc đa cung bậc và hạt giống Radar. Chưa gửi render take Muse.",
+  "publication": "Chưa xuất bản — đang ở giai đoạn kiểm chứng giọng đọc mẫu & chốt Gate 1.",
+  "next": "Nghe kiểm tra mẫu giọng DA01 tại phòng nghe A/B, sau đó quét Radar Key ngách Drama & Action và chọn đề tài chốt Gate 1 (Title + 2 Bìa A/B + 15 giây mở đầu) trên PC 24/7.",
+  "jobs": [],
+  "decisions": [
+    "Kênh #6 chuyên ngách Drama & Action tốc độ cao, chạy song song kênh Roblox trên PC 24/7 (desktop-i7k27on · 100.65.133.58).",
+    "Áp dụng bắt buộc công thức Packaging First (Gate 1 chốt Title + 2 Bìa A/B trước khi render) và bộ Giọng đọc Cảm xúc đa ngôn ngữ (voice_director/engine/master/qa.py, 0 USD).",
+    "Tái sử dụng drama-pipeline-lab cho bảng đạo diễn 6 trường, kiểm continuity cắt cảnh, và Scene DAG để sửa lẻ từng cảnh không render lại cả tập."
+  ],
+  "queue": [
+    {
+      "episode": "DA02",
+      "title": "The Last Freight Train Out of Sector 4",
+      "status": "Đề xuất tập test #2 — rượt đuổi & cú lật nhân chứng trong khoang hàng khép kín."
+    },
+    {
+      "episode": "DA03",
+      "title": "Forty Seconds Before the Vault Locks",
+      "status": "Đề xuất tập test #3 — đếm ngược sinh tồn & phản bội nội bộ trong 1 bối cảnh kín."
+    }
+  ],
+  "master": null,
+  "upload_manifest": null,
+  "links": {}
+}

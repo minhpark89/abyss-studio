@@ -34,6 +34,7 @@ RELEASE_SCRIPTS = [
     "channel_observer.py",
     "check-release-language.py",
     "chrome-proxy-secret.py",
+    "Connect-PC247-Fleet.ps1",
     "content_multiplier.py",
     "daily-status.py",
     "daily_niche_radar.py",
@@ -107,9 +108,10 @@ def collect_pairs():
         pairs.append((hooks_src, GH_ROOT / ".codex/hooks.json", "../.codex/hooks.json"))
     # Sync per-channel WORKFLOW.md and AGENTS.md templates ONLY into seeds/channels/<slug>/
     # (Never modify tracked abyss-studio/production/channels/ in release commits, so v1.1.0 Update.cmd passes its private-data guard.)
-    for slug in ("abyss-fieldnotes", "weather-casebook", "pip-and-plunk", "robolox", "second-bell"):
+    for slug in ("abyss-fieldnotes", "weather-casebook", "pip-and-plunk", "robolox", "second-bell", "drama-action"):
         seed_dir = GH_ROOT / "seeds/channels" / slug
-        for fname in ("WORKFLOW.md", "AGENTS.md"):
+        seed_files = ("WORKFLOW.md", "AGENTS.md", "RENDER.md", "checkpoint.json") if slug == "drama-action" else ("WORKFLOW.md", "AGENTS.md")
+        for fname in seed_files:
             src_f = LIVE_STUDIO / "production/channels" / slug / fname
             if src_f.is_file():
                 pairs.append((src_f, seed_dir / fname, f"../seeds/channels/{slug}/{fname}"))

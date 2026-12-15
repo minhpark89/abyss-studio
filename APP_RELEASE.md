@@ -1,6 +1,6 @@
 # Bàn giao ứng dụng Abyss Studio
 
-Phiên bản 1.2.1 (phát hành ngày 15/12/2026, kế thừa 1.2.0) dùng repo `minhpark89/abyss-studio`, nhánh `main`, tag `v1.2.1`. Bổ sung trình quản lý **Chrome & Proxy v2** 1 dòng/profile (dán thông minh HTTP/HTTPS/SOCKS5+auth, check proxy IP/Quốc gia/ISP/Ping ms 1 chạm & hàng loạt, cảnh báo trùng IP, nút Mở/Đóng + RAM trực tiếp cho Chrome riêng, tạo mới/gắn hồ sơ PC kèm Gmail, khóa 403 bảo vệ Chrome cá nhân, ủy quyền `Codex Studio · Chỉ nháp`), cùng bộ chống treo trình duyệt nền (**Abyss Browser Reaper**, tự đóng Muse sau 3 phút rảnh, và `Abyss Proxy` ngủ thích ứng). Mã commit đang cài xem bằng `git rev-parse --short HEAD` trong thư mục clone. Menu khay hệ thống hiển thị phiên bản desktop.
+Phiên bản 1.2.2 (phát hành ngày 15/12/2026, kế thừa 1.2.1) dùng repo `minhpark89/abyss-studio`, nhánh `main`, tag `v1.2.2`. Bổ sung Kênh #6 **Drama & Action Lab (`drama-action`)** trong `seeds/channels/` + Radar seeds, bảng cấu hình giọng cảm xúc riêng 6 kênh (`config/voice-presets.json`), bản vá giọng sạch (`voice_director.py` & `voice_master.py` tắt tiếng thở giả), và tự mở Firewall chỉ riêng Tailscale (`100.64.0.0/10`) cho cổng `4320` trong `Setup-PC247-Node.ps1` + `Connect-PC247-Fleet.ps1`. Mã commit đang cài xem bằng `git rev-parse --short HEAD` trong thư mục clone. Menu khay hệ thống hiển thị phiên bản desktop.
 
 ## Cài Windows và chọn kênh
 
