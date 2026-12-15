@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {data} from './config.js';
+import {atomicWriteJSON} from './atomic-fs.js';
 
 import {changeCompetitor} from './competitor-watch.js';
 const stages=['todo','doing','review','done'];
@@ -17,7 +18,7 @@ function version(row,input){if(row.version!==input.version)fail('Mục này vừ
 const intro=()=>({schema:2,competitors:[],channels:[{id:'abyss',name:'Abyss Fieldnotes',niche:'Biển sâu',handle:'@AbyssFieldnotesOcean',color:'sea',version:1}],tasks:[]});
 export function createChannelBoard(filename=path.join(data,'channel-board.json')){
  function read(){try{const b=JSON.parse(fs.readFileSync(filename,'utf8'));if(![1,2].includes(b.schema))throw Error('Phiên bản bảng kênh không được hỗ trợ.');return {...b,schema:2,competitors:b.competitors??[]};}catch(e){if(e.code==='ENOENT')return intro();throw e;}}
- function write(board){fs.mkdirSync(path.dirname(filename),{recursive:true});const tmp=filename+'.tmp';fs.writeFileSync(tmp,JSON.stringify(board,null,2));fs.renameSync(tmp,filename);}
+ function write(board){atomicWriteJSON(filename,board,{trailingNewline:false});}
  function mutate(action,input){
   const board=read(),channel=board.channels.find(c=>c.id===input.channelId);
   if(typeof action==='string'&&action.startsWith('competitor.')){changeCompetitor(board,action,input);write(board);return board;}

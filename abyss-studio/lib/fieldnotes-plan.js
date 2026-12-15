@@ -1,6 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
-import {root} from './config.js';
+import {root, data, production, outputs} from './config.js';
 import {readProductionJSON as read} from './production-index.js';
 
 function releaseAction(current, observation, report) {
@@ -29,7 +29,7 @@ function releaseAction(current, observation, report) {
 }
 
 export function fieldnotesPlan(rows, checkpoint, observation, report) {
-  const settings=read(path.join(root,'production/channels/abyss-fieldnotes/operations.json'));
+  const settings=read(path.join(production,'channels/abyss-fieldnotes/operations.json'));
   if (!settings) return null;
   const evidence=read(path.join(root,'research/fieldnotes-growth-20261126/channel-status.json'), {});
   const analytics=report?.analytics;
@@ -45,10 +45,10 @@ export function fieldnotesPlan(rows, checkpoint, observation, report) {
       sources:(s?.referrers||[]).map(r=>({...r,...sources.source_videos?.[r.id]})),
       milestones:observation.tracking?.[v.id]?.milestones||{}};
   });
-  const book=fs.statSync(path.join(root,'outputs/fieldnotes-operations/Abyss-Fieldnotes.xlsx'),{throwIfNoEntry:false});
+  const book=fs.statSync(path.join(outputs,'fieldnotes-operations/Abyss-Fieldnotes.xlsx'),{throwIfNoEntry:false});
   return {videos,periodStart:analytics?.start,periodEnd:analytics?.end,reportAt:report?.at,observed:observation.at,exportedAt:book?.mtime.toISOString(),
     actions:[...releaseAction(rows.find(v=>v.episode===checkpoint?.episode), observation, report), ...settings.actions],
     thumbnailReview:settings.thumbnailReview,queue:checkpoint?.queue||[],sheetId:settings.googleSheetId,
-    sheetSync:read(path.join(root,'data/fieldnotes-sheets/sync.json'),{}),
+    sheetSync:read(path.join(data,'fieldnotes-sheets/sync.json'),{}),
     baseline:{video:settings.baselineVideo,recorded:evidence.at,...evidence.studio_owner_snapshot}};
 }

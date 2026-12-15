@@ -1,4 +1,4 @@
-import {renderActions} from '/render-file.js';
+import {renderActions,reviewPath} from '/render-file.js';
 import {initStudio,updateStudio} from './studio.js';
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -11,16 +11,39 @@ const productionVisible=()=>!document.hidden && $('#panel-channels').hidden;
 const pageSize = 10;
 const reviewDialog = $('#episode-review');
 const reviewFrame = reviewDialog.querySelector('iframe');
-function leaveReview() {
- location.replace(/^\/dashboard/.test(location.pathname)?'/dashboard':'#channels');
+const backLink = $('#return-to-board');
+const homeLink = $('#review-home');
+const query = new URLSearchParams(location.search);
+const channelHome = new URL('/', location.origin);
+if (query.has('workspace')) channelHome.searchParams.set('workspace', query.get('workspace'));
+channelHome.hash='channels';
+homeLink.href=channelHome.href;
+// Return only to a Studio screen, including its selected channel, episode and section.
+function referringScreen() {
+ const from=query.get('from');
+ if (!from?.startsWith('/')) return null;
+ try {
+  const url=new URL(from,location.origin);
+  if(url.origin===location.origin && /^\/(?:control-room|fieldnotes)\/?$/.test(url.pathname))return url;
+ } catch {}
+ return null;
 }
-$('#return-to-board').onclick = event => { event.preventDefault(); leaveReview(); };
+const previousScreen=referringScreen();
+if(previousScreen){
+ backLink.href=previousScreen.href;
+ backLink.textContent=previousScreen.pathname.startsWith('/fieldnotes')?'← Quay lại Kho video':'← Quay lại Trung tâm theo dõi';
+ homeLink.hidden=false;
+}
+function leaveReview() {
+ location.replace(previousScreen?.href || (/^\/dashboard/.test(location.pathname)?'/dashboard':'#channels'));
+}
+backLink.onclick = event => { event.preventDefault(); leaveReview(); };
 reviewDialog.addEventListener('cancel', event => { event.preventDefault(); leaveReview(); });
 reviewFrame.addEventListener('load', () => {
  const roomDocument = reviewFrame.contentDocument;
  if (!roomDocument) return;
  // Older standalone rooms can have their own dashboard link. The surrounding app provides it here.
- const embeddedBack = roomDocument.querySelector('a[href="/#channels"]');
+ const embeddedBack = roomDocument.querySelector('[data-review-home], a[href="/#channels"]');
  if (embeddedBack) embeddedBack.hidden = true;
  roomDocument.addEventListener('ended', event => {
   if (event.target.tagName === 'VIDEO' && roomDocument.fullscreenElement) {
@@ -34,7 +57,7 @@ function showTab() {
  const previous=location.hash.slice(1);
  const requested=Object.hasOwn(retired,previous)?retired[previous]:previous;
  if(requested!==previous)history.replaceState(null,'','#'+requested);
- const room = /^watch=(\/production\/episodes\/(?:[\w-]+\/)+review\.html)$/.exec(requested)?.[1];
+ const room = requested.startsWith('watch=') && reviewPath(requested.slice(6));
  const tab = room ? 'channels' : ['overview','production','assets','episodes','backend','channels','dashboard'].includes(requested) ? requested : (requested?'overview':/^\/dashboard/.test(location.pathname)?'dashboard':'channels');
  $$('[data-panel]').forEach(panel => panel.hidden = panel.dataset.panel !== tab);
  $$('[data-tab]').forEach(link => { if(link.dataset.tab === tab) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current'); });

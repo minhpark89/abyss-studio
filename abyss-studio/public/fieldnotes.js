@@ -1,4 +1,4 @@
-import {packagedSeries} from '/render-file.js';
+import {packagedSeries,reviewRoomHref} from '/render-file.js';
 const el = id => document.getElementById(id);
 const write = (id,value) => {el(id).textContent = value;};
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -32,7 +32,7 @@ function shelf() {
 function assetLink(label,file) {
   if (!file || !/^production\/(?:episodes\/(?:D\d{3}|S\d{2}E\d{2})|visual-lab\/[\w-]+)\/(?:[\w-]+\/)*[\w.-]+$/.test(file)) return;
   const link = document.createElement('a');
-  link.href = '/'+file;
+  link.href = reviewRoomHref('/'+file,'abyss-fieldnotes');
   link.textContent = label;
   if (file.endsWith('.html')) {link.target='_blank';link.rel='noopener';}
   else link.download = '';
@@ -50,6 +50,11 @@ function showFiles(items,master){
   for(const item of items){
     const btn=document.createElement('button');
     btn.type='button';btn.textContent=item.label;
+    if(item.image){
+      const img=document.createElement('img');
+      img.src='/'+item.path;img.alt=basename(item.path);img.className='file-choice-cover';
+      btn.prepend(img);
+    }
     function select(){
       chosenFile={...item,master};
       for(const option of choices.children)option.setAttribute('aria-pressed',String(option===btn));
@@ -127,7 +132,7 @@ async function release() {
     el('copy-kit').hidden = false;
     const thumbs = pack.thumbnails || [];
     for(const [i,t] of thumbs.entries()){
-      const path=indexed?.thumbnails[t.path] || t.path;
+      const path=indexed?.thumbnails?.[t.path] || t.path;
       files.push({label:'Thumbnail '+String.fromCharCode(65+i),path,image:true});
     }
     if(indexed?.captions)files.push({label:'Phụ đề EN',path:indexed.captions});
@@ -233,5 +238,8 @@ form.onsubmit=async event=>{
   finally{button.disabled=false;}
 };
 refresh();
-setInterval(()=>{if (!document.hidden)refresh();},10000);
+import('./sse-client.js').then(({onStudioEvent,getSseStatus})=>{
+  onStudioEvent(['fieldnotes','monitor','youtube'],()=>{if(!document.hidden)refresh();});
+  setInterval(()=>{if(!document.hidden && !getSseStatus().online)refresh();},60000);
+}).catch(()=>{setInterval(()=>{if (!document.hidden)refresh();},30000);});
 document.addEventListener('visibilitychange',()=>{if (!document.hidden)refresh();});

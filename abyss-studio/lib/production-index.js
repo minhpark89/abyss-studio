@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {root} from './config.js';
+import {dataRoot} from './config.js';
 
 const cache = new Map();
-const relative = file => path.relative(root, file).replaceAll('\\', '/');
+const relative = file => path.relative(dataRoot, file).replaceAll('\\', '/');
 export function readProductionJSON(file, fallback = null) {
   try {
     const stat = fs.statSync(file), key = `${stat.mtimeMs}:${stat.size}`;
@@ -18,9 +18,9 @@ export function readProductionJSON(file, fallback = null) {
   }
 }
 const dirs = base => fs.existsSync(base) ? fs.readdirSync(base, {withFileTypes:true}).filter(e => e.isDirectory()).map(e => e.name) : [];
-const exists = file => typeof file === 'string' && fs.existsSync(path.join(root, file));
+const exists = file => typeof file === 'string' && fs.existsSync(path.join(dataRoot, file));
 // Series have their own production order and do not occupy a slot in the D001–D030 slate.
-export function fieldnotesSeries(base = root) {
+export function fieldnotesSeries(base = dataRoot) {
   const channel = 'production/channels/abyss-fieldnotes';
   const releases = readProductionJSON(path.join(base, channel, 'series-releases.json'), []);
   return releases.map(item => {
@@ -44,7 +44,7 @@ export function jobCategory(receipt) {
   return 'prepared';
 }
 export class ProductionIndex {
-  constructor(base = root) { this.root = base; this.cached = null; this.checked = 0; this.scans = 0; }
+  constructor(base = dataRoot) { this.root = base; this.cached = null; this.checked = 0; this.scans = 0; }
   snapshot(force = false) {
     if (!force && this.cached && Date.now() - this.checked < 1000) return this.cached;
     const start = performance.now();

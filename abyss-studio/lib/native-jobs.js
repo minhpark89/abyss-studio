@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
-import {root,data} from './config.js';
+import {root,dataRoot,data,production} from './config.js';
 import {profileRegistry,workerState,openNativeProfile} from './native-profiles.js';
 
-const revision=path.join(root,'production/episodes/D002/revision-v7');
+const revision=path.join(production,'episodes/D002/revision-v7');
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
 const save=(file,value)=>fs.writeFileSync(file,JSON.stringify(value,null,2)+'\n');
 const digest=text=>createHash('sha256').update(text).digest('hex');
@@ -17,7 +17,7 @@ function selected(key){
  return profile;
 }
 function manifestInput(input,requireSelected=true){
- const file=path.resolve(root,String(input.manifest||'')),relative=path.relative(revision,file);
+ const file=path.resolve(dataRoot,String(input.manifest||'')),relative=path.relative(revision,file);
  if(relative.startsWith('..')||path.isAbsolute(relative)||path.basename(file)!=='manifest.json')throw Error('Manifest sản xuất không hợp lệ.');
  const manifest=read(file);
  if(manifest.profile_key!==input.profile_key)throw Error('Job thuộc profile khác; không chuyển job đã tạo sang profile mới.');
@@ -32,7 +32,7 @@ async function control(payload){
  if(!r.ok)throw Error(result.error||'Bộ nối đang bận hoặc cần kiểm tra.');return result;
 }
 export async function prepareNativeAttempt(input){return exclusive(async()=>{
- const ep=read(path.join(root,'production/state.json')).episodes.find(e=>e.id==='D002');
+ const ep=read(path.join(production,'state.json')).episodes.find(e=>e.id==='D002');
  if(/^accepted/.test(ep?.active_build?.owner_acceptance||''))throw Error('D002 đã chốt. Không tạo lại prompt cũ; cần kế hoạch cảnh của tập tiếp theo đã qua C1–C4.');
  const profile=selected(input.profile_key);
  const template=read(path.join(revision,'muse-native-v5/manifest.json'));
@@ -50,17 +50,17 @@ export async function prepareNativeAttempt(input){return exclusive(async()=>{
   save(path.join(base,'receipts',job.id+'.json'),{episode:'D002',version:manifest.version,scene_id:job.id,job_key:job.job_key,marker:job.marker,prompt_sha256:job.prompt_sha256,profile_key:profile.key,status:'prepared_not_submitted',created_at:at,attempted_at:null,submitted_at:null,thread_url:null});
  }
  save(path.join(base,'manifest.json'),manifest);
- return {prepared:true,submitted:false,profile_key:profile.key,manifest:path.relative(root,path.join(base,'manifest.json')).replaceAll('\\','/')};
+ return {prepared:true,submitted:false,profile_key:profile.key,manifest:path.relative(dataRoot,path.join(base,'manifest.json')).replaceAll('\\','/')};
 });}
 export async function runNativeBatch(input){return exclusive(async()=>{
  const {file,manifest}=manifestInput(input);
- const ep=read(path.join(root,'production/state.json')).episodes.find(e=>e.id===manifest.episode);
+ const ep=read(path.join(production,'state.json')).episodes.find(e=>e.id===manifest.episode);
  if(/^accepted/.test(ep?.active_build?.owner_acceptance||''))throw Error('Tập đã chốt. Dùng Đọc tiếp để đối chiếu hội thoại cũ; không gửi lượt mới từ kế hoạch này.');
  if(!['single','preflight','remaining'].includes(input.batch))throw Error('Chọn một cảnh thử, ba cảnh thử hoặc bảy cảnh còn lại.');
  if(Number(manifest.attempt_version.match(/v(\d+)$/)?.[1]||0)<5)throw Error('Lượt này đã được thay bằng hướng ghép mới; giữ lại làm lịch sử.');
- await control({action:'configure',manifest:path.relative(root,file).replaceAll('\\','/'),batch:input.batch});
+ await control({action:'configure',manifest:path.relative(dataRoot,file).replaceAll('\\','/'),batch:input.batch});
  const state=await workerState();
- if(state.profile_key!==input.profile_key||path.resolve(root,state.manifest)!==file)throw Error('Bộ nối đổi cấu hình; chưa gửi cảnh.');
+ if(state.profile_key!==input.profile_key||path.resolve(dataRoot,state.manifest)!==file)throw Error('Bộ nối đổi cấu hình; chưa gửi cảnh.');
  return control({action:'resume-queue'});
 });}
 export async function reconcileNativeJob(input){return exclusive(async()=>{
@@ -70,7 +70,7 @@ export async function reconcileNativeJob(input){return exclusive(async()=>{
  const receipt=read(path.join(path.dirname(file),'receipts',input.scene+'.json'));
  if(!receipt.attempted_at||!/^https:\/\/muse\.ai\/thread\/[\w-]+$/.test(receipt.thread_url||''))throw Error('Chỉ đối chiếu cảnh đã gửi có hội thoại được ghi lại.');
  if(receipt.status==='provider_terminal')throw Error('Dịch vụ đã trả lỗi kết thúc. Giữ receipt; chuẩn bị lượt mới nếu cần.');
- await control({action:'configure',manifest:path.relative(root,file).replaceAll('\\','/'),batch:'single'});
+ await control({action:'configure',manifest:path.relative(dataRoot,file).replaceAll('\\','/'),batch:'single'});
  return control({action:'reconcile-job',job:input.scene});
 });}
 export async function startNativeWorker(input){return exclusive(async()=>{

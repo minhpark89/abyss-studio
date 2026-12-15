@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 from published_media import archived_files
 
-STUDIO = Path(__file__).resolve().parents[1]
+STUDIO = Path(os.environ["ABYSS_DATA_DIR"]).resolve() if os.environ.get("ABYSS_DATA_DIR") else Path(__file__).resolve().parents[1]
 CHANNELS = STUDIO / "production/channels"
 
 
@@ -191,13 +191,12 @@ def update_posting_shelf(folder, record):
             def metadata_files(field):
                 return [f for f in files if re.fullmatch(field + r"(?:[-.]en(?:-US)?)?\.txt", f.name, re.I)]
             titles, descriptions = metadata_files("title"), metadata_files("description")
-            covers = [f for f in files if "thumb" in f.as_posix().lower().split("/delivery/")[-1]
-                      and f.suffix.lower() in (".jpg", ".jpeg", ".png")]
-            if package.get("thumbnail"):
-                preferred = (manifest.parent / package["thumbnail"]).resolve()
-                if preferred not in files or preferred.suffix.lower() not in (".jpg", ".jpeg", ".png"):
-                    raise ValueError("Bìa chỉ định không phải tệp ảnh trong manifest.")
-                covers = [preferred, *(f for f in covers if f != preferred)]
+            artwork = [f for f in files if f.suffix.lower() in (".jpg", ".jpeg", ".png")]
+            declared = [(manifest.parent / name).resolve() for name in
+                        (package.get("thumbnail"), package.get("alternate_thumbnail")) if isinstance(name, str)]
+            covers = [f for f in declared if f in artwork]
+            covers.extend(f for f in artwork if "thumb" in f.relative_to(manifest.parent).as_posix().lower())
+            covers = list(dict.fromkeys(covers))
             if video in files and len(titles) == len(descriptions) == 1 and covers:
                 title, description = (f.read_text(encoding="utf-8-sig").strip() for f in (titles[0], descriptions[0]))
                 if title and description:

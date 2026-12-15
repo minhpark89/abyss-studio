@@ -8,7 +8,28 @@ import {renderFile} from './lib/render-file.js';
 import {pathToFileURL} from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
-import {root,data} from './lib/config.js';
+import {root,dataRoot,data,production,outputs,role} from './lib/config.js';
+import {authorizeFleetRequest,isAllowedHost,isLoopbackHost,verifyBearerToken,verifyRawToken,verifySessionCookie,buildSessionSetCookieHeader,buildPairingUrl,getOrCreateFleetToken} from './lib/fleet-auth.js';
+import {studioBus} from './lib/event-bus.js';
+import {createFleetHub} from './lib/fleet-hub.js';
+import {casStore} from './lib/cas-store.js';
+import {createTelegramHITL} from './lib/telegram-hitl.js';
+import {listChannelWorkflows} from './lib/workflow-spec.js';
+import {checklistStore} from './lib/episode-checklist.js';
+import {sessionTrees} from './lib/session-tree.js';
+import {createSymphonyDaemon} from './lib/symphony-daemon.js';
+import {sceneDagEngine} from './lib/scene-dag.js';
+import {runQaFunnel} from './lib/qa-funnel.js';
+import {telemetry} from './lib/telemetry-tracer.js';
+import {compileChannelGrowth,recordPackagingBandit,listGrowthPlans} from './lib/growth-compiler.js';
+import {consolidateChannelMemory,recallChannelHistory,runRepoGcScan} from './lib/autodream.js';
+import {autoresearchStatus} from './lib/autoresearch.js';
+import {planLocalization,runRobloxHeadlessCI} from './lib/content-multiplier.js';
+import {createNicheRadar} from './lib/niche-radar.js';
+import {createChannelAutopilot} from './lib/channel-autopilot.js';
+import {listReviewAssets,getWaveformPeaks,getContactSheet,resolveSheetImage,getReviewContext,readSubtitleAsVtt,discoverChannelSceneDag} from './lib/review-media.js';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import {publishedMedia} from './lib/published-media.js';
 import {nativeSnapshot,linkProfile,selectProfile,openNativeProfile,prepareExtension} from './lib/native-profiles.js';
 import {prepareNativeAttempt,runNativeBatch,reconcileNativeJob,startNativeWorker,openRecordedThread} from './lib/native-jobs.js';
@@ -22,11 +43,12 @@ import {fieldnotes, recordMetrics, updateFeed} from './lib/fieldnotes.js';
 import {productionIndex} from './lib/production-index.js';
 import {runtimeSnapshot} from './lib/runtime-monitor.js';
 
-const mime={'.svg':'image/svg+xml','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.wav':'audio/wav','.mp4':'video/mp4','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.srt':'text/plain; charset=utf-8','.vtt':'text/vtt; charset=utf-8'};
+const mime={'.svg':'image/svg+xml','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.json':'application/json; charset=utf-8','.map':'application/json; charset=utf-8','.wav':'audio/wav','.mp4':'video/mp4','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.srt':'text/plain; charset=utf-8','.vtt':'text/vtt; charset=utf-8'};
 const json=(res,value,code=200)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
 function file(req,res,target){
  if(!fs.existsSync(target))return json(res,{error:'Tệp chưa có.'},404);
- const stat=fs.statSync(target),headers={'Content-Type':mime[path.extname(target)]||'application/octet-stream','Cache-Control':'no-cache','Accept-Ranges':'bytes'};
+ const ext=path.extname(target).toLowerCase();
+ const stat=fs.statSync(target),headers={'Content-Type':mime[ext]||'application/octet-stream','Cache-Control':ext==='.woff2'?'public, max-age=31536000, immutable':'no-cache','Accept-Ranges':'bytes'};
  if(!stat.isFile())return json(res,{error:'Tệp không hợp lệ.'},404);
  if(req.method==='HEAD'){res.writeHead(200,{...headers,'Content-Length':stat.size});return res.end();}
  const stream=options=>{const source=fs.createReadStream(target,options);res.once('close',()=>source.destroy());source.once('error',()=>res.destroy());source.pipe(res);};
@@ -37,14 +59,275 @@ function file(req,res,target){
 function boardView(board){
  const ep=productionIndex.snapshot().episode;
  const review=ep?.review,build=ep?.build;
- const playable=['hook_preview','full_episode'].includes(review?.kind)&&build?.review_page&&fs.existsSync(path.join(root,build.review_page));
+ const playable=['hook_preview','full_episode'].includes(review?.kind)&&build?.review_page&&fs.existsSync(path.join(dataRoot,build.review_page));
  return {...board,workspaces:monitorWorkspaces(),review:playable?{kind:review.kind,title:ep.id+' · '+ep.title,url:'/'+build.review_page,poster:'/'+review.thumbnail}:null};
 }
 const factoryDashboard=()=>import(pathToFileURL(path.resolve(root,'../codex-video-factory/core/dashboard_4320/route.mjs')).href);
+let telegramHITL;
+const fleetHub=createFleetHub({
+  onAlert:async(kind,message,detail)=>{
+    if(!telegramHITL)return;
+    if(kind==='approval_pending'&&detail?.approval_id){await telegramHITL.sendApprovalRequest({...detail,title:message});}
+    else{await telegramHITL.sendAlert(kind,message);}
+  }
+});
+telegramHITL=createTelegramHITL({
+  onDecision:input=>fleetHub.decideApproval(input),
+  onStatusQuery:async cmd=>{
+    const snap=await fleetHub.overview({refreshSelf:false});
+    if(cmd==='nodes')return snap.nodes.map(n=>`${n.online?'🟢':'⚪'} ${n.node_id} (${n.role}) · GPU ${n.gpu?.temp_c??'—'}°C · Trống ${n.disk_free_gb??'—'} GB`).join('\n')||'Chưa có node nào.';
+    if(cmd==='pending'){const p=snap.approvals.filter(a=>a.status==='pending');return p.length?p.map(a=>`• [${a.channel_slug} ${a.episode}] ${a.gate_kind}: ${a.title}`).join('\n'):'Không có mục nào chờ duyệt.';}
+    return `Abyss Hub (${snap.self.node_id} · ${snap.self.role})\nNodes online: ${snap.nodes.filter(n=>n.online).length}/${snap.nodes.length}\nChờ duyệt: ${snap.approvals.filter(a=>a.status==='pending').length}`;
+  }
+});
+if(telegramHITL.status().enabled&&role!=='worker')telegramHITL.startPolling();
+const symphonyDaemon=createSymphonyDaemon({fleetHub});
+const nicheRadar=createNicheRadar({fleetHub});
+const channelAutopilot=createChannelAutopilot({radar:nicheRadar,fleetHub,symphonyDaemon});
+const execFileAsync=promisify(execFile);
 const server=http.createServer(async(req,res)=>{
  try{
-  const host=req.headers.host||'';if(!/^(127\.0\.0\.1|localhost):\d+$/.test(host))return json(res,{error:'Chỉ truy cập cục bộ.'},403);
+  const host=req.headers.host||'';if(!isAllowedHost(host,role))return json(res,{error:'Chỉ truy cập cục bộ hoặc mạng Tailscale đã cấp quyền.'},403);
   const route=new URL(req.url,'http://'+host).pathname;
+  if(route==='/api/cas/has-batch'){
+    authorizeFleetRequest(req,{activeRole:role});
+    if(req.method!=='POST')return json(res,{error:'Phương thức CAS không hợp lệ.'},405);
+    let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>256*1024)throw Error('Nội dung quá dài.');}
+    let input;try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
+    return json(res,await casStore.hasBatch(input.shas||[]));
+  }
+  if(/^\/api\/cas\/[a-f0-9]{64}$/.test(route)){
+    authorizeFleetRequest(req,{activeRole:role});
+    const sha=route.split('/').at(-1);
+    if(req.method==='PUT'){
+      const result=await casStore.putStream(sha,req);
+      return json(res,result,result.deduplicated?200:201);
+    }
+    if(req.method==='GET'||req.method==='HEAD')return await casStore.serve(req,res,sha);
+    return json(res,{error:'Phương thức CAS không hợp lệ.'},405);
+  }
+  if(route.startsWith('/api/fleet/stream/')){
+    authorizeFleetRequest(req,{activeRole:role});
+    if(req.method!=='GET'&&req.method!=='HEAD')return json(res,{error:'Yêu cầu không hợp lệ.'},405);
+    const rest=route.slice('/api/fleet/stream/'.length),slash=rest.indexOf('/');
+    if(slash<=0)return json(res,{error:'Thiếu đường dẫn media node.'},400);
+    return await fleetHub.streamNodeMedia(req,res,rest.slice(0,slash),rest.slice(slash+1));
+  }
+  if(route==='/api/events'){
+    if(!isLoopbackHost(host))authorizeFleetRequest(req,{activeRole:role});
+    return studioBus.handleSSE(req,res);
+  }
+  if(route==='/api/fleet/pair'){
+    if(req.method==='GET'){
+      const params=new URL(req.url,'http://'+host).searchParams;
+      const supplied=params.get('token')||'';
+      const nextRaw=params.get('next')||'/control-room#fleet';
+      const safeNext=/^\/[a-z0-9/_#?&=%.-]*$/i.test(nextRaw)&&!nextRaw.startsWith('//')?nextRaw:'/control-room#fleet';
+      if(!verifyRawToken(supplied,getOrCreateFleetToken())){
+        return json(res,{error:'Mã ghép nối không hợp lệ.'},401);
+      }
+      res.writeHead(302,{Location:safeNext,'Set-Cookie':buildSessionSetCookieHeader(getOrCreateFleetToken()),'Cache-Control':'no-store'});
+      return res.end();
+    }
+    if(req.method==='POST'){
+      let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)throw Error('Nội dung quá dài.');}
+      let input;try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
+      if(!verifyRawToken(input.token,getOrCreateFleetToken())){
+        return json(res,{error:'Mã ghép nối không hợp lệ.'},401);
+      }
+      res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Set-Cookie':buildSessionSetCookieHeader(getOrCreateFleetToken())});
+      return res.end(JSON.stringify({ok:true,paired:true}));
+    }
+    return json(res,{error:'Phương thức không hợp lệ.'},405);
+  }
+  if(route.startsWith('/api/fleet/')){
+    authorizeFleetRequest(req,{activeRole:role});
+    if(req.method==='GET'){
+      if(route==='/api/fleet/pairing-link'){
+        const base='http://'+host;
+        return json(res,{url:buildPairingUrl(base,getOrCreateFleetToken()),role});
+      }
+      if(route==='/api/fleet/telemetry-history')return json(res,{history:fleetHub.getTelemetryHistory()});
+      if(route==='/api/fleet/jobs'){
+        const limit=Number(new URL(req.url,'http://'+host).searchParams.get('limit')||40);
+        return json(res,await fleetHub.listJobs({limit}));
+      }
+      if(route==='/api/fleet/accelerators'){
+        const {stdout}=await execFileAsync('python',['-X','utf8',path.join(root,'scripts/media_accel_probe.py')],{windowsHide:true,timeout:10000});
+        return json(res,JSON.parse(stdout));
+      }
+      if(route==='/api/fleet/hardware-profile'){
+        const fp=path.join(data,'hardware-profile.json');
+        if(!fs.existsSync(fp))return json(res,{ok:false,exists:false,message:'Chưa chạy tự đo NVENC VMAF.'});
+        return json(res,{exists:true,...JSON.parse(fs.readFileSync(fp,'utf8'))});
+      }
+      if(route==='/api/fleet/overview'){
+        const [ov,cas]=await Promise.all([fleetHub.overview({port:server.address()?.port}),casStore.stats()]);
+        return json(res,{...ov,cas,telegram:telegramHITL.status(),sse:studioBus.stats()});
+      }
+      if(/^\/api\/fleet\/bundles\/[a-zA-Z0-9_-]{4,96}$/.test(route)){
+        const bundle=await fleetHub.getBundle(route.split('/').at(-1));
+        return json(res,bundle||{error:'Không tìm thấy gói bàn giao.'},bundle?200:404);
+      }
+      return json(res,{error:'Không tìm thấy thao tác Fleet.'},404);
+    }
+    if(req.method==='POST'){
+      let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>2*1024*1024)throw Error('Nội dung quá dài.');}
+      let input;try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
+      if(route==='/api/fleet/heartbeat')return json(res,await fleetHub.ingestHeartbeat(input));
+      if(route==='/api/fleet/transfer-owner')return json(res,await fleetHub.transferOwner(input));
+      if(route==='/api/fleet/update')return json(res,await fleetHub.requestUpdate(input));
+      if(route==='/api/fleet/drain')return json(res,await fleetHub.setDrain(input));
+      if(route==='/api/fleet/approvals')return json(res,await fleetHub.createApproval(input),201);
+      if(route==='/api/fleet/approvals/decide')return json(res,await fleetHub.decideApproval(input));
+      if(route==='/api/fleet/bundles')return json(res,await fleetHub.registerBundle(input),201);
+      if(route==='/api/fleet/jobs/enqueue')return json(res,await fleetHub.enqueueJob(input),201);
+      if(route==='/api/fleet/jobs/claim')return json(res,await fleetHub.claimJob(input));
+      if(route==='/api/fleet/jobs/renew')return json(res,await fleetHub.renewLease(input));
+      if(route==='/api/fleet/jobs/complete')return json(res,await fleetHub.completeJob(input));
+      if(route==='/api/fleet/worker/run-once'){
+        const {claimAndExecuteOnce}=await import('./scripts/fleet-worker.mjs');
+        const out=await claimAndExecuteOnce({leaseSeconds:Number(input.lease_seconds||45)});
+        studioBus.emit('fleet.changed',{kind:'worker_run_once',job_id:out.job_id||null,status:out.status||null});
+        return json(res,out);
+      }
+      if(route==='/api/fleet/telegram/test'){
+        if(!telegramHITL.status().enabled)return json(res,{sent:false,message:'Chưa cấu hình Telegram Bot. Tạo tệp '+telegramHITL.status().config_path+' chứa {"bot_token":"...","owner_id":"..."}.'});
+        return json(res,await telegramHITL.sendAlert('test','Kết nối Telegram HITL từ Abyss Studio thành công.'));
+      }
+      return json(res,{error:'Không có thao tác Fleet này.'},404);
+    }
+    return json(res,{error:'Phương thức không hợp lệ.'},405);
+  }
+  if(route.startsWith('/api/review/')){
+    authorizeFleetRequest(req,{activeRole:role});
+    if(req.method!=='GET'&&req.method!=='HEAD')return json(res,{error:'Phương thức Review không hợp lệ.'},405);
+    const params=new URL(req.url,'http://'+host).searchParams;
+    if(route==='/api/review/assets')return json(res,listReviewAssets(params.get('channel')||''));
+    if(route==='/api/review/context')return json(res,getReviewContext(params.get('path')||''));
+    if(route==='/api/review/subtitle'){
+      const vtt=readSubtitleAsVtt(params.get('path')||'');
+      res.writeHead(200,{'Content-Type':'text/vtt; charset=utf-8','Cache-Control':'no-store'});
+      return res.end(req.method==='HEAD'?'':vtt);
+    }
+    if(route==='/api/review/peaks')return json(res,await getWaveformPeaks(params.get('path')||''));
+    if(route==='/api/review/contact-sheet')return json(res,await getContactSheet(params.get('path')||''));
+    if(route.startsWith('/api/review/sheet-image/'))return file(req,res,resolveSheetImage(route.split('/').at(-1)));
+    return json(res,{error:'Không tìm thấy thao tác Review.'},404);
+  }
+  if(route.startsWith('/api/daemon/')){
+    authorizeFleetRequest(req,{activeRole:role});
+    if(req.method==='GET'){
+      if(route==='/api/daemon/overview'){
+        return json(res,{
+          workflows:listChannelWorkflows(),
+          checklists:checklistStore.list(),
+          scene_dag:sceneDagEngine.stats(),
+          telemetry:telemetry.summary(),
+          thread_pool:symphonyDaemon.threadPoolStats(),
+        });
+      }
+      if(route==='/api/daemon/failure-taxonomy'){
+        const {stdout}=await execFileAsync('python',['-X','utf8',path.join(root,'scripts/failure_scanner.py'),'--data-root',dataRoot],{windowsHide:true,timeout:15000});
+        return json(res,JSON.parse(stdout));
+      }
+      if(route==='/api/daemon/scene-dag/channel'){
+        const ch=new URL(req.url,'http://'+host).searchParams.get('channel')||'abyss-fieldnotes';
+        const discovered=discoverChannelSceneDag(ch);
+        const planned=await sceneDagEngine.plan(discovered);
+        return json(res,{...planned,title:discovered.title});
+      }
+      return json(res,{error:'Không tìm thấy thao tác Daemon.'},404);
+    }
+    if(req.method==='POST'){
+      let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>2*1024*1024)throw Error('Nội dung quá dài.');}
+      let input;try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
+      if(route==='/api/daemon/checklists/init'){const out=checklistStore.init(input);studioBus.emit('daemon.changed',{kind:'checklist_init',channel:input.channel,episode:input.episode});return json(res,out,201);}
+      if(route==='/api/daemon/step'){const out=await symphonyDaemon.stepEpisode({...input,dryRun:input.execute!==true});studioBus.emit('daemon.step',{channel:input.channel,episode:input.episode,status:out.status});return json(res,out);}
+      if(route==='/api/daemon/steering'){const out=sessionTrees.enqueueSteering(input.channel,input.episode,input);studioBus.emit('daemon.steering',{channel:input.channel,episode:input.episode});return json(res,out,201);}
+      if(route==='/api/daemon/gates/resolve'){const out=symphonyDaemon.resolveGate(input);studioBus.emit('daemon.changed',{kind:'gate_resolved',channel:input.channel,episode:input.episode});return json(res,out);}
+      if(route==='/api/daemon/scene-dag/plan'){const out=await sceneDagEngine.plan(input);studioBus.emit('daemon.changed',{kind:'scene_dag'});return json(res,out);}
+      if(route==='/api/daemon/qa/run'){const out=await runQaFunnel(input);studioBus.emit('daemon.changed',{kind:'qa_run'});return json(res,out);}
+      return json(res,{error:'Không có thao tác Daemon này.'},404);
+    }
+    return json(res,{error:'Phương thức không hợp lệ.'},405);
+  }
+  if(route.startsWith('/api/radar/')){
+    authorizeFleetRequest(req,{activeRole:role});
+    if(req.method==='GET'){
+      const params=new URL(req.url,'http://'+host).searchParams;
+      if(route==='/api/radar/latest'){
+        return json(res,nicheRadar.getLatest(params.get('channel')||'all'));
+      }
+      if(route==='/api/radar/evidence'){
+        return json(res,await nicheRadar.getEvidence({
+          keyword:params.get('keyword')||'',
+          channel:params.get('channel')||'abyss-fieldnotes',
+          refresh:params.get('refresh')==='1',
+          offline:params.get('offline')==='1',
+        }));
+      }
+      if(route==='/api/radar/proposal'){
+        const prop=nicheRadar.getProposal({channel:params.get('channel')||'',episode:params.get('episode')||''});
+        return json(res,prop||{exists:false},200);
+      }
+      return json(res,{error:'Không tìm thấy thao tác Radar.'},404);
+    }
+    if(req.method==='POST'){
+      let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>256*1024)throw Error('Nội dung quá dài.');}
+      let input;try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
+      if(route==='/api/radar/scan')return json(res,await nicheRadar.scan({channel:input.channel||null,offline:input.offline===true}));
+      if(route==='/api/radar/seeds')return json(res,nicheRadar.saveChannelSeeds(input.channel,input.seeds,input.rss_channels));
+      if(route==='/api/radar/launch')return json(res,await nicheRadar.launchEpisodeFromKey(input),201);
+      return json(res,{error:'Không có thao tác Radar này.'},404);
+    }
+    return json(res,{error:'Phương thức không hợp lệ.'},405);
+  }
+  if(route.startsWith('/api/autopilot/')){
+    authorizeFleetRequest(req,{activeRole:role});
+    if(req.method==='GET'){
+      if(route==='/api/autopilot/portfolio')return json(res,await channelAutopilot.buildPortfolioSnapshot());
+      if(route==='/api/autopilot/workflow'){
+        const params=new URL(req.url,'http://'+host).searchParams;
+        return json(res,channelAutopilot.getWorkflowDocument(params.get('channel')||'abyss-fieldnotes'));
+      }
+      return json(res,{error:'Không tìm thấy thao tác Autopilot.'},404);
+    }
+    if(req.method==='POST'){
+      let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>256*1024)throw Error('Nội dung quá dài.');}
+      let input;try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
+      if(route==='/api/autopilot/config')return json(res,channelAutopilot.saveChannelConfig(input.channel,input));
+      if(route==='/api/autopilot/workflow')return json(res,channelAutopilot.saveWorkflowDocument(input.channel,input.content));
+      if(route==='/api/autopilot/optimize')return json(res,await channelAutopilot.synthesizeOptimizations(input.channel));
+      if(route==='/api/autopilot/optimize/apply')return json(res,await channelAutopilot.applyOptimization(input.channel,input.opt_id));
+      if(route==='/api/autopilot/cycle')return json(res,await channelAutopilot.runAutopilotCycle({channels:input.channels||null,offline:input.offline===true,executeApproved:input.execute_approved===true}));
+      return json(res,{error:'Không có thao tác Autopilot này.'},404);
+    }
+    return json(res,{error:'Phương thức không hợp lệ.'},405);
+  }
+  if(route.startsWith('/api/growth/')){
+    authorizeFleetRequest(req,{activeRole:role});
+    if(req.method==='GET'){
+      if(route==='/api/growth/overview')return json(res,{plans:listGrowthPlans(),autoresearch:autoresearchStatus()});
+      if(route==='/api/growth/gc-scan')return json(res,await runRepoGcScan());
+      if(route==='/api/growth/roblox-ci')return json(res,await runRobloxHeadlessCI());
+      if(route==='/api/growth/recall'){
+        const params=new URL(req.url,'http://'+host).searchParams;
+        return json(res,await recallChannelHistory(params.get('channel')||'',params.get('q')||''));
+      }
+      return json(res,{error:'Không tìm thấy thao tác Growth.'},404);
+    }
+    if(req.method==='POST'){
+      let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>1024*1024)throw Error('Nội dung quá dài.');}
+      let input;try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
+      if(route==='/api/growth/compile'){const out=await compileChannelGrowth(input.channel);studioBus.emit('growth.changed',{channel:input.channel});return json(res,out);}
+      if(route==='/api/growth/bandit'){const out=await recordPackagingBandit(input);studioBus.emit('growth.changed',{channel:input.channel});return json(res,out);}
+      if(route==='/api/growth/autodream'){const out=await consolidateChannelMemory(input.channel);studioBus.emit('growth.changed',{channel:input.channel,memory:true});return json(res,out);}
+      if(route==='/api/growth/localize-plan')return json(res,await planLocalization(input));
+      return json(res,{error:'Không có thao tác Growth này.'},404);
+    }
+    return json(res,{error:'Phương thức không hợp lệ.'},405);
+  }
   const companion=host==='127.0.0.1:4321' && ['http://127.0.0.1:4320','http://localhost:4320'].includes(req.headers.origin) &&
     ['/channel-chrome.js','/api/studio/channel-chrome','/api/studio/channel-chrome/open','/api/studio/channel-chrome/profile','/api/studio/channel-chrome/extension','/api/studio/youtube','/api/studio/youtube/report'].includes(route);
   if(companion){
@@ -65,27 +348,30 @@ const server=http.createServer(async(req,res)=>{
     reportProfile(key,revision,ok);return json(res,{received:true});
   }
   if(req.method==='POST'){
-   if(req.headers['x-abyss-client']!=='1'||(req.headers.origin&&req.headers.origin!=='http://'+host&&!companion))return json(res,{error:'Yêu cầu không hợp lệ.'},403);
+   const fleetToken=getOrCreateFleetToken();
+   const bearerOk=!isLoopbackHost(host)&&verifyBearerToken(req.headers.authorization,fleetToken);
+   const pairedCookieOk=!isLoopbackHost(host)&&req.headers['x-abyss-client']==='1'&&verifySessionCookie(req.headers.cookie,fleetToken);
+   if(!bearerOk&&!pairedCookieOk&&(req.headers['x-abyss-client']!=='1'||(!isLoopbackHost(host)&&!companion)||(req.headers.origin&&req.headers.origin!=='http://'+host&&!companion)))return json(res,{error:'Yêu cầu không hợp lệ.'},403);
    let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>(route==='/api/studio/muse/drafts'?12*1024*1024:20000))throw Error('Nội dung quá dài.');}
    let input;
    try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
-   if(route==='/api/studio/control-room/workplan')return json(res,saveChannelWorkplan(input));
-   if(route==='/api/studio/channel-chrome')return json(res,saveChrome(input));
-   if(route==='/api/studio/channel-chrome/profile')return json(res,savePcProxy(input));
+   if(route==='/api/studio/control-room/workplan'){const out=saveChannelWorkplan(input);studioBus.emit('monitor.changed',{channel:input.channel,reason:'workplan'});return json(res,out);}
+   if(route==='/api/studio/channel-chrome'){const out=saveChrome(input);studioBus.emit('monitor.changed',{channel:input.channel,reason:'chrome'});return json(res,out);}
+   if(route==='/api/studio/channel-chrome/profile'){const out=savePcProxy(input);studioBus.emit('monitor.changed',{reason:'proxy'});return json(res,out);}
    if(route==='/api/studio/channel-chrome/extension')return json(res,preparePcExtension(input.profile,server.address().port));
    if(route==='/api/studio/channel-chrome/open')return json(res,await openChrome(input,server.address().port));
-   if(route==='/api/studio/control-room/published-media')return json(res,await publishedMedia(input));
-   if(route==='/api/studio/control-room/link')return json(res,linkMonitorChannel(input.channel,input.youtube,input.expected));
-   if(route==='/api/studio/control-room/sync')return json(res,await refreshChannel(input.channel));
-   if(route==='/api/studio/youtube')return json(res,await youtubeAction(input.action,input));
+   if(route==='/api/studio/control-room/published-media'){const out=await publishedMedia(input);studioBus.emit('monitor.changed',{channel:input.channel,reason:'published-media'});return json(res,out);}
+   if(route==='/api/studio/control-room/link'){const out=linkMonitorChannel(input.channel,input.youtube,input.expected);studioBus.emit('monitor.changed',{channel:input.channel,reason:'link'});return json(res,out);}
+   if(route==='/api/studio/control-room/sync'){const out=await refreshChannel(input.channel);studioBus.emit('monitor.changed',{channel:input.channel,reason:'sync'});return json(res,out);}
+   if(route==='/api/studio/youtube'){const out=await youtubeAction(input.action,input);studioBus.emit('youtube.changed',{action:input.action});return json(res,out);}
    if(route==='/api/studio/render-file')return json(res,await renderFile(input));
-   if(route==='/api/studio/fieldnotes/metrics')return json(res,recordMetrics(input));
-   if(route==='/api/studio/fieldnotes/feed'){await updateFeed(true);return json(res,fieldnotes());}
+   if(route==='/api/studio/fieldnotes/metrics'){const out=recordMetrics(input);studioBus.emit('fieldnotes.changed',{reason:'metrics'});return json(res,out);}
+   if(route==='/api/studio/fieldnotes/feed'){await updateFeed(true);studioBus.emit('fieldnotes.changed',{reason:'feed'});return json(res,fieldnotes());}
    if(route==='/api/registry/update'){
     const {updateRegistry}=await factoryDashboard();
     return json(res,updateRegistry(input));
    }
-   if(route==='/api/studio/channels')return json(res,boardView(channelBoard.mutate(input.action,input)));
+   if(route==='/api/studio/channels'){const out=boardView(channelBoard.mutate(input.action,input));studioBus.emit('channels.changed',{action:input.action});return json(res,out);}
    if(route==='/api/studio/muse/accounts')return json(res,await addMuseAccount(input),201);
    if(/^\/api\/studio\/muse\/account-(session|rename|delete|check)$/.test(route))return json(res,await manageMuseAccount(route.split('/').at(-1),input));
    if(route==='/api/studio/muse/video-routing')return json(res,await setVideoRouting(input));
@@ -114,7 +400,7 @@ const server=http.createServer(async(req,res)=>{
   if(route==='/api/studio/fieldnotes/operations.xlsx'){
    if(!youtubeStatus('UC0HHGW2X_MPmuB8CQ_HzV_Q').authorized)return json(res,{error:'Kênh chưa kết nối.'},403);
    res.setHeader('Content-Disposition','attachment; filename="Abyss-Fieldnotes.xlsx"');
-   return file(req,res,path.join(root,'outputs/fieldnotes-operations/Abyss-Fieldnotes.xlsx'));
+   return file(req,res,path.join(outputs,'fieldnotes-operations/Abyss-Fieldnotes.xlsx'));
   }
   if(route==='/api/studio/youtube' || route==='/api/studio/youtube/report'){
    const params=new URL(req.url,'http://'+host).searchParams,channel=params.get('channel') ?? undefined;
@@ -134,9 +420,14 @@ const server=http.createServer(async(req,res)=>{
   if(route==='/chrome-studio.js')return file(req,res,path.join(root,'public/chrome-studio.js'));
   if(route==='/channel-chrome.js')return file(req,res,path.join(root,'public/channel-chrome.js'));
   if(/^\/production\/channels\/[a-z0-9-]+\/day-count\/season-\d{2}\/episode-\d{2}\/proposal\.html$/.test(route))
-    return file(req,res,path.join(root,route.slice(1)));
+    return file(req,res,path.join(dataRoot,route.slice(1)));
   if(['/control-room','/control-room/'].includes(route))return file(req,res,path.join(root,'public/control-room.html'));
-  if(['/control-room.css','/control-room.js','/daily-plan.js','/published-media-ui.js','/app-controls.css','/ui-icons.svg'].includes(route))return file(req,res,path.join(root,'public',route.slice(1)));
+  if(['/control-room.css','/control-room.js','/daily-plan.js','/fleet-panel.js','/radar-autopilot.js','/command-palette.js','/inbox-review.js','/observability.js','/published-media-ui.js','/app-controls.css','/tokens.css','/sse-client.js','/ui-icons.svg'].includes(route))return file(req,res,path.join(root,'public',route.slice(1)));
+  if(route.startsWith('/vendor/')){
+   const target=path.resolve(root,'public',decodeURIComponent(route.slice(1))),relative=path.relative(path.join(root,'public/vendor'),target);
+   if(relative.startsWith('..')||path.isAbsolute(relative)||!['.js','.mjs','.css','.map','.woff2'].includes(path.extname(target).toLowerCase()))return json(res,{error:'Tệp vendor không hợp lệ.'},403);
+   return file(req,res,target);
+  }
   if(route==='/api/studio/fieldnotes'){updateFeed();return json(res,fieldnotes());}
   if(['/fieldnotes','/fieldnotes/'].includes(route))return file(req,res,path.join(root,'public/fieldnotes.html'));
   if(['/fieldnotes.js','/fieldnotes.css','/render-file.js','/youtube-panel.js'].includes(route))return file(req,res,path.join(root,'public',route.slice(1)));
@@ -156,36 +447,38 @@ const server=http.createServer(async(req,res)=>{
   if(/^\/api\/studio\/muse\/receipts\/[0-9a-f-]{36}$/.test(route))return json(res,museJobs.receipt(route.split('/').at(-1)));
   if(/^\/api\/studio\/muse\/media\/task_[a-f0-9]+$/.test(route))return await proxyMedia(req,res,route.split('/').at(-1));
   if(route==='/api/studio/research'){res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});return res.end(researchMarkdown());}
-  if(route==='/api/studio/visual-research'){res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});return res.end(fs.readFileSync(path.join(root,'production/FACEBOOK_2D_ANALYSIS_20261116.md'),'utf8'));}
+  if(route==='/api/studio/visual-research'){res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});return res.end(fs.readFileSync(path.join(production,'FACEBOOK_2D_ANALYSIS_20261116.md'),'utf8'));}
   if(route==='/api/studio/jobs.csv'){res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="abyss-jobs.csv"'});return res.end(exportJobsCSV());}
   if(/^\/api\/studio\/jobs\/[a-f0-9]{24}$/.test(route)){const detail=jobDetail(route.split('/').at(-1));return json(res,detail||{error:'Không tìm thấy cảnh.'},detail?200:404);}
   if(/^\/api\/studio\/upload\/(?:D\d{3}|S\d{2}E\d{2})$/.test(route)){const pack=uploadPackage(route.split('/').at(-1));return json(res,pack||{error:'Tập này chưa có bộ nội dung đăng.'},pack?200:404);}
   if(route==='/pilot'){res.writeHead(302,{Location:'http://127.0.0.1:4318/'});return res.end();}
   if(['/runtime.js','/runtime.css','/channels.js','/channels.css','/competitors.js'].includes(route))return file(req,res,path.join(root,'public',route.slice(1)));
   if(['/', '/native','/native.js','/native.css','/studio.js','/studio.css','/muse.js','/muse-accounts.js','/muse.css','/lab.js'].includes(route))return file(req,res,path.join(root,'public',['/','/native'].includes(route)?'native.html':route.slice(1)));
-  if(/^\/production\/backend-preflight\/api-20261116-v[12]\/preflight\.mp4$/.test(route))return file(req,res,path.join(root,route.slice(1)));
+  if(/^\/production\/backend-preflight\/api-20261116-v[12]\/preflight\.mp4$/.test(route))return file(req,res,path.join(dataRoot,route.slice(1)));
   if(route.startsWith('/production/visual-lab/')){
-   const target=path.resolve(root,decodeURIComponent(route.slice(1))),relative=path.relative(path.join(root,'production/visual-lab'),target);
+   const target=path.resolve(dataRoot,decodeURIComponent(route.slice(1))),relative=path.relative(path.join(production,'visual-lab'),target);
    if(relative.startsWith('..')||path.isAbsolute(relative)||!['.mp4','.png','.jpg','.html','.js','.css','.json','.wav'].includes(path.extname(target)))return json(res,{error:'Tệp mẫu không hợp lệ.'},403);
    return file(req,res,target);
   }
   // Explicit authoring preview assets. Do not expose arbitrary episode JSON or scripts.
-  if(/^\/production\/episodes\/D\d{3}\/(?:[\w-]+\/)+delivery\/(?:description-en\.txt|title-en\.txt|chapters\.txt|YOUTUBE_UPLOAD\.md|rights-and-sources\.json)$/.test(route))return file(req,res,path.join(root,route.slice(1)));
-  if(/^\/production\/episodes\/(?:D003\/hybrid-full-v4|D004\/(?:full-v1|full-v3\/upload-ab))\/delivery\/(?:description-en\.txt|title-en\.txt|chapters\.txt|YOUTUBE_UPLOAD\.md|rights-and-sources\.json|manifest\.json|metadata\.json)$/.test(route))return file(req,res,path.join(root,route.slice(1)));
-  if(/^\/production\/episodes\/D003\/hybrid-full-v4\/(?:state|draw|whale|world|creatures|cameras|mechanism|matrix|diagrams|ui|broll|main)\.js$/.test(route)||/^\/production\/episodes\/D003\/hybrid-full-v4\/(?:timing|muse\/catalog)\.json$/.test(route))return file(req,res,path.join(root,route.slice(1)));
-  if(/^\/production\/episodes\/D003\/hybrid-proof-v3\/(?:state|cameras|world|osedax|environment|ui|broll|main)\.js$/.test(route)||route==='/production/episodes/D003/hybrid-proof-v3/captions.json')return file(req,res,path.join(root,route.slice(1)));
-  if(/^\/production\/episodes\/D003\/reel-v1\/(?:state|draw|whale|world|creatures|cameras|mechanism|diagrams|ui|main)\.js$/.test(route)||route==='/production/episodes/D003/reel-v1/timing.json'||/^\/production\/episodes\/D003\/audio\/reel-v[12]\/mix\.wav$/.test(route))return file(req,res,path.join(root,route.slice(1)));
-  if(/^\/production\/episodes\/D003\/hybrid-proof-v2\/(?:state|cameras|world|osedax|captions|ui|broll|main)\.js$/.test(route)||route==='/production/episodes/D003/hybrid-proof-v2/captions.json')return file(req,res,path.join(root,route.slice(1)));
+  if(/^\/production\/episodes\/D\d{3}\/(?:[\w-]+\/)+delivery\/(?:description-en\.txt|title-en\.txt|chapters\.txt|YOUTUBE_UPLOAD\.md|rights-and-sources\.json)$/.test(route))return file(req,res,path.join(dataRoot,route.slice(1)));
+  if(/^\/production\/episodes\/(?:D003\/hybrid-full-v4|D004\/(?:full-v1|full-v3\/upload-ab))\/delivery\/(?:description-en\.txt|title-en\.txt|chapters\.txt|YOUTUBE_UPLOAD\.md|rights-and-sources\.json|manifest\.json|metadata\.json)$/.test(route))return file(req,res,path.join(dataRoot,route.slice(1)));
+  if(/^\/production\/episodes\/D003\/hybrid-full-v4\/(?:state|draw|whale|world|creatures|cameras|mechanism|matrix|diagrams|ui|broll|main)\.js$/.test(route)||/^\/production\/episodes\/D003\/hybrid-full-v4\/(?:timing|muse\/catalog)\.json$/.test(route))return file(req,res,path.join(dataRoot,route.slice(1)));
+  if(/^\/production\/episodes\/D003\/hybrid-proof-v3\/(?:state|cameras|world|osedax|environment|ui|broll|main)\.js$/.test(route)||route==='/production/episodes/D003/hybrid-proof-v3/captions.json')return file(req,res,path.join(dataRoot,route.slice(1)));
+  if(/^\/production\/episodes\/D003\/reel-v1\/(?:state|draw|whale|world|creatures|cameras|mechanism|diagrams|ui|main)\.js$/.test(route)||route==='/production/episodes/D003/reel-v1/timing.json'||/^\/production\/episodes\/D003\/audio\/reel-v[12]\/mix\.wav$/.test(route))return file(req,res,path.join(dataRoot,route.slice(1)));
+  if(/^\/production\/episodes\/D003\/hybrid-proof-v2\/(?:state|cameras|world|osedax|captions|ui|broll|main)\.js$/.test(route)||route==='/production/episodes/D003/hybrid-proof-v2/captions.json')return file(req,res,path.join(dataRoot,route.slice(1)));
   if(route.startsWith('/production/episodes/')){
-   const target=path.resolve(root,decodeURIComponent(route.slice(1))),relative=path.relative(path.join(root,'production/episodes'),target);
+   const target=path.resolve(dataRoot,decodeURIComponent(route.slice(1))),relative=path.relative(path.join(production,'episodes'),target);
    if(relative.startsWith('..')||path.isAbsolute(relative)||!['.mp4','.png','.jpg','.jpeg','.srt','.html','.vtt'].includes(path.extname(target)))return json(res,{error:'Tệp xem không hợp lệ.'},403);
    return file(req,res,target);
   }
   return json(res,{error:'Không tìm thấy.'},404);
  }catch(error){if(!res.headersSent)json(res,{error:error.message},error.status||400);else res.destroy();}
 });
-server.listen(Number(process.env.NATIVE_STUDIO_PORT||4320),'127.0.0.1',()=>{
+const bindHost=process.env.ABYSS_BIND_HOST||(role==='standalone'?'127.0.0.1':'0.0.0.0');
+server.listen(Number(process.env.NATIVE_STUDIO_PORT||4320),bindHost,()=>{
  const url='http://127.0.0.1:'+server.address().port;
- if(server.address().port===4320)fs.writeFileSync(path.join(data,'native-app-runtime.json'),JSON.stringify({pid:process.pid,url,at:new Date().toISOString()}));
- console.log('Abyss native production: '+url);
+ studioBus.startWatchers();
+ if(server.address().port===4320){fs.mkdirSync(data,{recursive:true});fs.writeFileSync(path.join(data,'native-app-runtime.json'),JSON.stringify({pid:process.pid,url,role,bind:bindHost,at:new Date().toISOString()}));}
+ console.log(`Abyss native production (${role}): ${url} [bind=${bindHost}]`);
 });

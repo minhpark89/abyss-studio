@@ -62,8 +62,10 @@
 .post-copy{justify-content:space-between}
 #post-files,#post-covers{margin-top:16px}
 #post-files .render-actions{display:inline-flex;gap:8px;flex-wrap:wrap}
+#post-preview video{display:block;margin-top:12px;width:min(100%,240px,30vh);aspect-ratio:9/16;background:#101819;border-radius:6px}
 #post-covers a{max-width:100%;overflow-wrap:anywhere}
 #post-covers img{display:block;width:228px;max-width:100%;height:auto;margin-bottom:5px;border-radius:6px}
+#post-title + #post-covers{margin:0 0 18px}
 #post-empty:empty,#post-feedback:empty{display:none}
 
 #chrome .card{margin-bottom:16px}

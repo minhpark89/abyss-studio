@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="vi">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102824"><link rel="icon" type="image/svg+xml" href="/ui-icons.svg"><link rel="stylesheet" href="/control-room.css"><title>Trung tâm theo dõi · Abyss Studio</title><link rel="stylesheet" href="/app-controls.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a0f14"><link rel="icon" type="image/svg+xml" href="/ui-icons.svg"><script type="importmap">{"imports":{"preact":"/vendor/preact.module.js","preact/hooks":"/vendor/preact-hooks.module.js","htm":"/vendor/htm.module.js","@preact/signals-core":"/vendor/signals-core.module.js","idiomorph":"/vendor/idiomorph.esm.js","uplot":"/vendor/uPlot.esm.js","wavesurfer.js":"/vendor/wavesurfer.esm.js"}}</script><link rel="stylesheet" href="/control-room.css"><link rel="stylesheet" href="/app-controls.css"><link rel="stylesheet" href="/vendor/uPlot.min.css"><link rel="stylesheet" href="/vendor/img-comparison-slider.css"><link rel="stylesheet" href="/tokens.css"><title>Trung tâm theo dõi · Abyss Studio</title></head>
 <body>
 <header class="app-bar"><a class="app-brand" data-board-link href="/#channels" aria-label="Abyss Studio"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#brand"></use></svg><span>Abyss <b>Studio</b></span></a><div class="workspace-switch nav-pills" role="navigation" aria-label="Không gian làm việc"><a class="nav-link" data-board-link href="/#channels"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dashboard"></use></svg><span>Quản lý công việc</span></a><a class="nav-link active" href="/control-room" aria-current="page"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#monitor"></use></svg><span>Theo dõi kênh</span></a></div><div class="app-actions"><span class="signal" id="signal" role="status">Đang kết nối</span><a class="app-icon-btn" data-youtube-settings href="#analytics" title="Cài đặt kết nối YouTube" aria-label="Cài đặt kết nối YouTube"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#sliders"></use></svg></a></div><button type="button" id="monitor-menu" aria-controls="monitor-nav" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#menu"></use></svg> Menu</button></header>
 <div class="shell"><aside><label for="channel">Không gian kênh</label><select id="channel" aria-label="Chọn kênh"></select>
-<nav id="monitor-nav" aria-label="Điều hướng theo dõi"><a href="#overview" data-view="overview"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dashboard"></use></svg>Tổng quan</a><a href="#analytics" data-view="analytics"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#monitor"></use></svg>Phân tích YouTube</a><a href="#library" data-view="library"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#library"></use></svg>Kho video</a><a href="#posting" data-view="posting"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#posting"></use></svg>Gói đăng tay</a><a href="#pipeline" data-view="pipeline"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#pipeline"></use></svg>Tiến độ sản xuất</a><a href="#radar" data-view="radar"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#radar"></use></svg>Radar niche</a><a href="#plan" id="plan-nav" data-view="plan"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#plan"></use></svg>Kế hoạch hằng ngày</a><a href="#chrome" data-view="chrome"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#chrome"></use></svg>Chrome &amp; proxy</a></nav>
+<nav id="monitor-nav" aria-label="Điều hướng theo dõi"><a href="#overview" data-view="overview"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dashboard"></use></svg>Tổng quan</a><a href="#portfolio" data-view="portfolio"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#channels"></use></svg>Toàn đội 5 kênh</a><a href="#inbox" data-view="inbox"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#inbox"></use></svg>Hộp thư Duyệt <span id="inbox-nav-badge" class="nav-pill-badge" hidden></span></a><a href="#review" data-view="review"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#review"></use></svg>Phòng duyệt Frame.io</a><a href="#analytics" data-view="analytics"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#monitor"></use></svg>Phân tích YouTube</a><a href="#library" data-view="library"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#library"></use></svg>Kho video</a><a href="#posting" data-view="posting"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#posting"></use></svg>Gói đăng tay</a><a href="#pipeline" data-view="pipeline"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dag-nodes"></use></svg>Quy trình &amp; Auto</a><a href="#radar" data-view="radar"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#radar"></use></svg>Radar Key &amp; Niche</a><a href="#plan" id="plan-nav" data-view="plan"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#plan"></use></svg>Kế hoạch hằng ngày</a><a href="#chrome" data-view="chrome"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#chrome"></use></svg>Chrome &amp; proxy</a><a href="#fleet" data-view="fleet"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#gpu-bolt"></use></svg>Đội máy (Fleet)</a></nav>
 <div class="side-bottom"><a data-youtube-settings href="#analytics">Kết nối YouTube ↗</a><a href="/fieldnotes" id="posting-tools">Gói đăng &amp; mốc đo ↗</a></div></aside>
 <main><div class="heading"><div><p id="channel-name" class="overline">ABYSS STUDIO</p><h1 id="heading">Tổng quan kênh</h1></div><button id="sync" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#refresh"></use></svg><span>Đồng bộ nguồn</span></button></div>
 <p id="notice" role="status" hidden></p>
@@ -28,6 +28,156 @@
 <details class="channel-links"><summary>Liên kết của kênh <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#chevron"></use></svg></summary><div><a class="text-link" id="channel-window" target="_blank" rel="noopener" hidden>Mở kênh trong cửa sổ riêng ↗</a>
   <a class="text-link" id="channel-analytics" target="_blank" rel="noopener noreferrer" hidden>Analytics của kênh trên YouTube Studio ↗</a>
   <button type="button" id="channel-studio" hidden>Mở Studio bằng hồ sơ Chrome của kênh</button></div></details>
+<section id="inbox" hidden>
+  <div class="inbox-toolbar">
+    <div class="pf-toolbar" role="group" aria-label="Lọc hộp thư duyệt">
+      <button type="button" data-inbox-filter="pending" aria-pressed="true">Chờ duyệt</button>
+      <button type="button" data-inbox-filter="brief_hook" aria-pressed="false">Gate 1 · Brief/Hook</button>
+      <button type="button" data-inbox-filter="master" aria-pressed="false">Gate 2 · Master</button>
+      <button type="button" data-inbox-filter="pickup" aria-pressed="false">Pickup / Sự cố</button>
+      <button type="button" data-inbox-filter="all" aria-pressed="false">Tất cả</button>
+    </div>
+    <span class="sub">Phím tắt: <kbd>J</kbd>/<kbd>K</kbd> chọn · <kbd>A</kbd> Duyệt · <kbd>R</kbd> Sửa khung hình · <kbd>X</kbd> Từ chối</span>
+  </div>
+  <div class="inbox-split">
+    <div id="inbox-list" class="card inbox-queue"></div>
+    <div id="inbox-detail" class="card inbox-detail"></div>
+  </div>
+</section>
+<section id="review" hidden>
+  <article class="card review-workbench">
+    <div class="card-head">
+      <div>
+        <h2>Phòng duyệt chuẩn Frame.io (Timecode · Waveform · Ghim tọa độ Steering)</h2>
+        <p class="sub"><span id="rv-tc">00:00:00:00 · 30fps</span> · <span id="rv-scope-meta">Chỉ hiển thị video của kênh đang chọn</span></p>
+      </div>
+      <div class="pf-toolbar">
+        <select id="rv-asset-select" aria-label="Chọn video duyệt" style="max-width:340px"></select>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);cursor:pointer;white-space:nowrap" title="Mặc định chỉ tải video của kênh đang chọn để nhẹ và đúng ngữ cảnh">
+          <input type="checkbox" id="rv-all-channels"> Tất cả kênh
+        </label>
+        <div class="pf-toolbar" role="group" aria-label="Chế độ duyệt">
+          <button type="button" data-rv-tab="player" aria-pressed="true"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#play"></use></svg> Player &amp; Steering</button>
+          <button type="button" data-rv-tab="ab" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#ab-split"></use></svg> So sánh A/B</button>
+          <button type="button" data-rv-tab="sheet" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#grid-sheet"></use></svg> Contact-Sheet 5×4</button>
+        </div>
+      </div>
+    </div>
+    <p id="rv-empty-note" class="empty" hidden></p>
+    <div data-rv-pane="player">
+      <div class="rv-stage-wrap">
+        <video id="rv-video" controls playsinline preload="metadata" class="rv-video"></video>
+        <div id="rv-pin-overlay" class="rv-pin-overlay" title="Bấm lên khung hình để ghim tọa độ (x,y) cho lệnh Steering">
+          <span id="rv-pin-dot" class="rv-pin-dot" hidden></span>
+        </div>
+      </div>
+      <div class="rv-transport">
+        <button type="button" id="rv-step-back">◀ -1 frame (←)</button>
+        <button type="button" id="rv-step-fwd">+1 frame (→) ▶</button>
+        <button type="button" id="rv-set-in">Đánh dấu In (I): <b id="rv-mark-in">—</b></button>
+        <button type="button" id="rv-set-out">Đánh dấu Out (O): <b id="rv-mark-out">—</b></button>
+        <button type="button" id="rv-run-qa"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#qa-shield"></use></svg> Chạy QA 3-tầng (0 USD)</button>
+        <span id="rv-qa-badge" class="badge">QA: —</span>
+        <span class="sub">Điểm ghim: <b id="rv-pin-readout">Bấm lên khung hình để ghim</b> · Phím tắt: <kbd>J/K/L</kbd></span>
+      </div>
+      <div id="rv-waveform" class="rv-waveform"></div>
+      <form id="rv-steering-form" class="rv-steer-form">
+        <input id="rv-steer-ch" placeholder="Kênh (vd: abyss-fieldnotes)" required>
+        <input id="rv-steer-ep" placeholder="Tập (vd: S03E02)" required>
+        <input id="rv-steer-msg" placeholder="Ghi chú sửa gắn đúng khung hình &amp; tọa độ (Ctrl+Enter gửi tới Codex)…" required>
+        <button type="submit" class="btn-primary"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#pin-target"></use></svg> Gửi Frame-Anchored Steering</button>
+      </form>
+    </div>
+    <div data-rv-pane="ab" hidden>
+      <div class="pf-toolbar" style="margin-bottom:10px">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px">Bản so sánh B <select id="rv-ab-b-select" style="max-width:320px"></select></label>
+        <button type="button" id="rv-ab-play" class="btn-primary">Phát / Dừng đồng bộ A &amp; B</button>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px">Màn che Wipe <input id="rv-ab-wipe" type="range" min="0" max="100" value="50"></label>
+      </div>
+      <div class="ab-stage">
+        <video id="rv-ab-a" playsinline muted preload="metadata"></video>
+        <video id="rv-ab-b" playsinline muted preload="metadata" style="clip-path:inset(0 0 0 50%)"></video>
+      </div>
+      <div id="rv-cover-ab" class="ab-cover-wrap" hidden>
+        <div class="card-head" style="margin-top:16px">
+          <h3>So sánh bìa Thumbnail A/B (kéo thanh gạt)</h3>
+          <div class="pf-toolbar">
+            <select id="rv-cover-a-sel" aria-label="Bìa A" style="max-width:220px"></select>
+            <select id="rv-cover-b-sel" aria-label="Bìa B" style="max-width:220px"></select>
+          </div>
+        </div>
+        <img-comparison-slider class="rv-cover-slider">
+          <img slot="first" id="rv-cover-a-img" alt="Thumbnail A">
+          <img slot="second" id="rv-cover-b-img" alt="Thumbnail B">
+        </img-comparison-slider>
+      </div>
+    </div>
+    <div data-rv-pane="sheet" hidden>
+      <p class="sub" style="margin-bottom:10px">Bấm vào bất kỳ ô khung hình nào trong lưới 5×4 để nhảy tức thì tới đúng mốc thời gian trên Player.</p>
+      <div id="rv-sheet-box"></div>
+    </div>
+  </article>
+</section>
+<section id="portfolio" hidden>
+  <div id="portfolio-kpis" class="kpis"></div>
+  <article class="card autopilot-bar">
+    <div class="card-head">
+      <div><h2>Bộ điều phối Tự hành Đa kênh (Semi-Auto 2 cổng · 0 USD)</h2><p id="portfolio-cycle-meta" class="sub"></p></div>
+      <div class="pf-toolbar">
+        <button type="button" id="portfolio-run-cycle" class="btn-primary"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#sparkles"></use></svg> Chạy Chu kỳ Auto hôm nay</button>
+        <button type="button" id="portfolio-scan-radar">Quét Radar 5 kênh + Niche mới</button>
+        <button type="button" id="portfolio-copy-task">Chép lệnh cài lịch 07:30</button>
+      </div>
+    </div>
+    <p id="portfolio-feedback" class="inline-feedback" role="status"></p>
+  </article>
+  <div id="portfolio-grid" class="pf-grid"></div>
+</section>
+<section id="fleet" hidden>
+  <div id="fleet-summary" class="kpis"></div>
+  <p id="fleet-feedback" role="status"></p>
+  <article class="card">
+    <div class="card-head"><h2>Các PC trong cụm (Tailscale Mesh)</h2><div><button type="button" id="fleet-refresh">Làm mới</button> <button type="button" id="fleet-copy-pair">Chép link ghép nối Tailscale</button> <button type="button" id="fleet-telegram-test">Kiểm tra Telegram HITL</button></div></div>
+    <form id="fleet-update-form" class="filters"><input id="fleet-update-target" placeholder="Mã commit hoặc tag phát hành (vd: v1.2.0)" aria-label="Phiên bản cập nhật"><button type="submit">Đẩy Rolling Update (Zero-Reboot)</button></form>
+    <div id="fleet-nodes"></div>
+  </article>
+  <article class="card">
+    <div class="card-head">
+      <h2>Biểu đồ GPU / Temp trực tiếp (uPlot · 60 mẫu) &amp; Hàng đợi Đa PC (Work-Stealing Gantt)</h2>
+      <div class="pf-toolbar">
+        <button type="button" id="fleet-enqueue-demo">Xếp thử Job mẫu</button>
+        <button type="button" id="fleet-run-worker" class="btn-primary"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#gpu-bolt"></use></svg> Chạy 1 lượt Worker Lease</button>
+        <button type="button" id="fleet-run-vmaf"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#waveform"></use></svg> Đo NVENC VMAF</button>
+      </div>
+    </div>
+    <div id="fleet-sparklines" class="spark-grid"></div>
+    <h3 class="wf-subhead">Hàng đợi Lease &amp; Fencing Token theo PC</h3>
+    <div id="fleet-gantt"></div>
+    <h3 class="wf-subhead">Sẵn sàng Tăng tốc Phần cứng &amp; CLI Cục bộ (0 USD)</h3>
+    <div id="fleet-accelerators"></div>
+    <div id="fleet-vmaf-profile" class="vmaf-strip"></div>
+  </article>
+  <article class="card"><div class="card-head"><h2>Chủ ghi theo kênh (Single-Writer Ownership)</h2><span class="sub">Mỗi kênh 1 máy ghi, tránh xung đột checkpoint</span></div><div id="fleet-owners"></div></article>
+  <article class="card"><div class="card-head"><h2>Hàng đợi Duyệt Từ xa (Gate 1 · Gate 2 · HITL)</h2></div><div id="fleet-approvals"></div></article>
+  <article class="card"><div class="card-head"><h2>Kho CAS &amp; Gói bàn giao đa kênh</h2><span class="sub">Thay thế chép ZIP thủ công bằng SHA-256 CAS</span></div><div id="fleet-bundles"></div></article>
+  <article class="card">
+    <div class="card-head"><h2>Tự trị Codex · WORKFLOW.md &amp; Steering</h2><button type="button" id="daemon-scan-failures">Quét phân loại lỗi</button></div>
+    <div id="daemon-workflows"></div>
+    <div id="daemon-checklists"></div>
+    <form id="daemon-steering-form" class="filters">
+      <input id="steer-channel" placeholder="Kênh (vd: robolox)" aria-label="Kênh steering" required>
+      <input id="steer-episode" placeholder="Mã tập (vd: RB013)" aria-label="Tập steering" required>
+      <input id="steer-message" placeholder="Chỉ đạo bổ sung (Steering) chèn ở lượt kế tiếp…" aria-label="Nội dung steering" required>
+      <button type="submit">Gửi Steering</button>
+    </form>
+    <div id="daemon-telemetry"></div>
+  </article>
+  <article class="card">
+    <div class="card-head"><h2>Tăng trưởng · AutoDream · Nhân bản &amp; Roblox CI</h2><div><button type="button" id="growth-compile-btn">Chạy Growth Compiler</button> <button type="button" id="growth-autodream-btn">Nén MEMORY.md</button> <button type="button" id="growth-gc-btn">Quét GC</button> <button type="button" id="growth-roblox-ci-btn">Roblox CI</button></div></div>
+    <div id="growth-plans"></div>
+    <div id="growth-autoresearch"></div>
+  </article>
+</section>
 <section id="chrome" hidden>
   <article class="card"><div class="card-head"><h2>Hồ sơ theo kênh</h2><button type="button" id="chrome-add-proxy" aria-controls="chrome-network" disabled>Thêm proxy</button></div><div class="chrome-table"><table><thead><tr><th>Kênh</th><th>Hồ sơ Chrome</th><th>Mạng / proxy</th></tr></thead><tbody id="chrome-bindings"></tbody></table></div></article>
   <article class="card"><h2 id="chrome-identity">Cấu hình kênh</h2>
@@ -66,6 +216,11 @@
     <p id="analytics-feedback" role="status"></p>
   </article>
   <article class="card" id="analytics-period" hidden><h2>Hiệu suất trong kỳ</h2><p class="sub" id="analytics-dates"></p><div id="analytics-metrics" class="kpis"></div></article>
+  <article class="card" id="analytics-growth-card">
+    <div class="card-head"><h2>Growth Compiler &amp; Packaging Bandit (0 USD)</h2><button type="button" id="analytics-growth-compile" class="btn-primary">Biên dịch Growth kênh này</button></div>
+    <p id="analytics-growth-feedback" class="inline-feedback" role="status"></p>
+    <div id="analytics-growth-body"></div>
+  </article>
 </section>
 <section id="overview"><div id="kpis" class="kpis"></div><div class="overview-grid"><article class="card feature" id="feature"></article><article class="card" id="performance"></article></div>
 <div class="card"><div class="card-head"><h2>Nội dung gần đây</h2><a href="#library">Mở kho video →</a></div><div id="recent"></div></div></section>
@@ -168,6 +323,7 @@
           <textarea id="post-tags" rows="3" readonly></textarea>
         </div>
         <div id="post-files"></div>
+        <div id="post-preview"></div>
         <div id="post-covers"></div>
       </div>
     </div>
@@ -178,7 +334,63 @@
 <section id="pipeline" hidden>
   <div class="overview-grid"><article class="card"><div class="card-head"><h2>Tập hiện hành</h2><a data-board-link href="/#channels">Bảng công việc →</a></div><div id="progress"></div></article>
   <article class="card"><div class="card-head"><h2>Hàng đợi sản xuất</h2><span class="sub" id="queue-count"></span></div><div id="queue"></div><details id="queue-more" hidden><summary></summary><div></div></details></article></div>
+  <article class="card" id="scene-dag-card" style="margin-top:16px">
+    <div class="card-head"><h2>Đồ thị Scene Action-Cache DAG (SVG tương tác)</h2><span class="sub">Bấm node để kiểm mã SHA-256 &amp; trạng thái bộ đệm CAS</span></div>
+    <div id="scene-dag-svg-host"></div>
+  </article>
+  <article class="card" id="channel-workflow-studio" style="margin-top:16px">
+    <div class="card-head">
+      <div><h2>Quy trình riêng &amp; Tự tối ưu kênh (WORKFLOW.md + Autopilot)</h2><p id="wf-engine-label" class="sub"></p></div>
+      <div class="pf-toolbar"><button type="button" id="wf-synthesize-opts" class="btn-primary">Phân tích tối ưu kênh này</button></div>
+    </div>
+    <p id="wf-studio-feedback" class="inline-feedback" role="status"></p>
+    <div class="wf-config-grid">
+      <label>Chế độ tự hành<select id="wf-mode"><option value="semi_auto">Semi-Auto 2 cổng (Khuyên dùng)</option><option value="manual">Thủ công (chỉ đề xuất)</option><option value="overnight_pilot">Overnight Pilot (tự chạy sau Gate 1)</option></select></label>
+      <label>Đề xuất tối đa / ngày<input id="wf-max-proposals" type="number" min="0" max="3" value="1"></label>
+      <label>Điểm Key tối thiểu<input id="wf-min-score" type="number" min="40" max="95" value="65"></label>
+      <label class="wf-check"><input id="wf-daily-radar" type="checkbox" checked> Bật Radar Key sáng</label>
+      <label class="wf-check"><input id="wf-auto-growth" type="checkbox" checked> Tự chạy Growth &amp; MEMORY.md</label>
+      <button type="button" id="wf-save-config">Lưu cấu hình Auto</button>
+    </div>
+    <h3 class="wf-subhead">Đề xuất cập nhật quy trình dành riêng cho kênh này</h3>
+    <div id="wf-optimizations-list"></div>
+    <details class="pipeline-extra"><summary>Chỉnh trực tiếp WORKFLOW.md của kênh (sao lưu tự động khi lưu)</summary>
+      <div>
+        <textarea id="wf-raw-editor" class="wf-raw-editor" rows="12" spellcheck="false"></textarea>
+        <p style="margin-top:8px"><button type="button" id="wf-save-raw" class="btn-primary">Lưu WORKFLOW.md</button></p>
+      </div>
+    </details>
+  </article>
   <details class="card pipeline-extra"><summary>Mốc đo sau công khai</summary><div id="track"></div></details>
   <details class="card pipeline-extra"><summary>Lịch chạy trên máy</summary><div id="automation"></div></details></section>
-<section id="radar" hidden><div class="radar-control"><label for="radar-scope">Bộ khảo sát</label><select id="radar-scope"><option value="cadence">Niche mới · đối chiếu tám tuần</option><option value="cross">Niche ngoài Abyss · nhịp đăng gần đây</option><option value="abyss">Chủ đề liên quan đến Abyss</option></select></div><details class="radar-method"><summary id="method-summary">Phạm vi khảo sát</summary><p class="intro" id="method"></p></details><div id="picks" class="picks"></div><div id="evidence" class="card"></div></section>
+<section id="radar" hidden>
+  <article class="card" id="daily-radar-card" style="margin-bottom:18px">
+    <div class="card-head">
+      <div><h2>Radar Key &amp; Outlier Hôm Nay (0 USD · YouTube Suggest + Đối thủ)</h2><p id="daily-radar-meta" class="sub"></p></div>
+      <div class="pf-toolbar">
+        <select id="daily-radar-scope" aria-label="Phạm vi Radar Key">
+          <option value="channel">Kênh đang chọn</option>
+          <option value="all">Tất cả 5 kênh (Top 3/kênh)</option>
+          <option value="_new-niches">Khám phá Niche mới tiềm năng</option>
+        </select>
+        <button type="button" id="daily-radar-scan-btn" class="btn-primary">Quét Key mới ngay (0 USD)</button>
+      </div>
+    </div>
+    <p id="daily-radar-feedback" class="inline-feedback" role="status"></p>
+    <details id="radar-seeds-details" class="pipeline-extra" style="margin:0 0 14px"><summary>Chỉnh từ khóa hạt giống (Seed Keywords) cho kênh này</summary>
+      <div class="wf-seeds-box">
+        <textarea id="radar-seeds-input" rows="4" placeholder="Mỗi dòng 1 từ khóa hạt giống (vd: deep sea creature, mariana trench discovery)..."></textarea>
+        <button type="button" id="radar-seeds-save">Lưu từ khóa hạt giống</button>
+      </div>
+    </details>
+    <div id="daily-radar-keys" class="rk-list"></div>
+  </article>
+  <div class="radar-control"><label for="radar-scope">Hồ sơ khảo sát lịch sử</label><select id="radar-scope"><option value="peers" hidden>Đối thủ cùng ngách · theo ngày</option><option value="cadence" selected>Niche mới · đối chiếu tám tuần</option><option value="cross">Niche ngoài Abyss · nhịp đăng gần đây</option><option value="abyss">Chủ đề liên quan đến Abyss</option></select></div>
+  <article id="peer-watch" class="card" hidden>
+    <div class="card-head"><h2>Đối thủ cùng ngách</h2><a data-board-link href="/#channels">Sổ đối thủ và ghi nhận →</a></div>
+    <div class="radar-control"><label for="peer-day">Ngày quan sát</label><select id="peer-day" disabled></select><button type="button" id="peer-refresh">Đọc lại số liệu</button></div>
+    <p class="sub" id="peer-status" role="status"></p><div id="peer-readings"></div>
+  </article>
+  <div id="radar-general"><details class="radar-method"><summary id="method-summary">Phạm vi khảo sát</summary><p class="intro" id="method"></p></details><div id="picks" class="picks"></div><div id="evidence" class="card"></div></div>
+</section>
 <footer id="fresh"></footer></main></div><script src="/control-room.js" type="module"></script></body></html>

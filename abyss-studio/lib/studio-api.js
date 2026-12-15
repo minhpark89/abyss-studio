@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {root} from './config.js';
+import {production} from './config.js';
 import {nativeSnapshot} from './native-profiles.js';
 import {productionIndex,readProductionJSON} from './production-index.js';
 
@@ -35,9 +35,9 @@ const timer=setInterval(async()=>{
     for(const res of clients)send(res,digest===lastDigest?'heartbeat':'snapshot',digest===lastDigest?{checked_at:server.checked_at}:snapshot);
     lastDigest=digest;
   }catch{for(const res of clients)send(res,'unavailable',{error:'Không đọc được trạng thái mới.'});}
-},2000);timer.unref();
+},10000);timer.unref();
 export function backendReport(){
-  const report=readProductionJSON(path.join(root,'production/MUSE_BACKEND_COMPARISON.json'),{candidates:[]});
+  const report=readProductionJSON(path.join(production,'MUSE_BACKEND_COMPARISON.json'),{candidates:[]});
   const sorted=[...latency].sort((a,b)=>a-b);
   return {...report,active:'muse-api',live:{sse_clients:clients.size,samples:latency.length,snapshot_p50_ms:sorted[Math.floor(sorted.length*.5)]??null,snapshot_p95_ms:sorted[Math.min(sorted.length-1,Math.floor(sorted.length*.95))]??null,checked_at:lastSnapshot?.server.checked_at,worker:lastSnapshot?.worker?.status}};
 }
@@ -48,4 +48,4 @@ export function exportJobsCSV(){
   const cell=value=>'"'+String(value??'').replace(/^[=+@\-]/,"'$&").replaceAll('"','""')+'"';
   return '\uFEFF'+[fields.join(','),...productionIndex.snapshot().attempts.map(j=>fields.map(k=>cell(j[k])).join(','))].join('\r\n');
 }
-export function researchMarkdown(){return fs.readFileSync(path.join(root,'production/MUSE_BACKEND_COMPARISON_20261117_VI.md'),'utf8');}
+export function researchMarkdown(){return fs.readFileSync(path.join(production,'MUSE_BACKEND_COMPARISON_20261117_VI.md'),'utf8');}

@@ -1,3 +1,4 @@
+import {onStudioEvent, getSseStatus} from './sse-client.js';
 const node=document.createElement('section');node.id='runtime-monitor';node.className='runtime-monitor';node.setAttribute('aria-label','Theo dõi dịch vụ nền');
 node.innerHTML='<div class="runtime-service"><span class="runtime-dot"></span><div><strong id="runtime-api">Đang kiểm tra dịch vụ…</strong><small id="runtime-mode">Muse chạy nền trong Abyss</small></div></div><div class="runtime-export"><strong id="runtime-stage">Đang đọc tiến độ</strong><small id="runtime-count"></small><progress id="runtime-progress" max="100" value="0" hidden></progress></div><a class="runtime-link" href="#production">Theo dõi Muse →</a>';
 document.querySelector('#notice').after(node);
@@ -21,4 +22,5 @@ async function refresh(){
  }finally{busy=false;}
 }
 addEventListener('hashchange',refresh);
-refresh();setInterval(refresh,3000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+onStudioEvent(['muse','fleet','monitor','runtime'],()=>{if(!document.hidden)refresh();});
+refresh();setInterval(()=>{if(!getSseStatus().online)refresh();},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});

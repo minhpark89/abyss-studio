@@ -40,5 +40,8 @@ gdrive-sa.json
 /abyss-studio/production/channels/robolox/
 /abyss-studio/production/channels/pip-and-plunk/
 /abyss-studio/production/channels/weather-casebook/
+/abyss-studio/production/channels/*/MEMORY.md
+/abyss-studio/production/channels/*/WORKFLOW.md
+/abyss-studio/production/channels/*/AGENTS.md
 /abyss-studio/production/visual-lab/posting/
 

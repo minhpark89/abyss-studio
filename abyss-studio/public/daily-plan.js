@@ -1,3 +1,5 @@
+import {reviewRoomHref} from './render-file.js';
+
 const byId = id => document.getElementById(id);
 const number = new Intl.NumberFormat('vi-VN');
 const zone = 'Asia/Ho_Chi_Minh';
@@ -23,9 +25,9 @@ function node(tag, text, className) {
   if (className) el.className = className;
   return el;
 }
-function link(title, href) {
+function link(title, href, channel) {
   const a = node('a', title, 'text-link');
-  Object.assign(a, {href, target: '_blank', rel: 'noopener noreferrer'});
+  Object.assign(a, {href:reviewRoomHref(href,channel), target: '_blank', rel: 'noopener noreferrer'});
   return a;
 }
 function actionButton(title, onClick) {
@@ -181,10 +183,13 @@ export function mountDailyPlan({reload, changeDay}) {
       byId('wp-context').textContent = project.context;
       const brief = doc.checkpoint?.queue?.find(q => q.episode === project.id)?.app_brief || project.brief;
       if (brief && /^\/production\/(?:episodes|channels)\/[\w/-]+\.html$/.test(brief)) {
-        byId('wp-context').append(' ', link('Đọc đề xuất dựng ↗', brief));
+        byId('wp-context').append(' ', link('Đọc đề xuất dựng ↗', brief, channel.id));
       }
-      for (const match of (project.note || '').matchAll(/\[([^\]\n]{1,70})\]\((\/production\/episodes\/([\w-]+)\/(?:[\w-]+\/)*[\w-]+\.html)\)/g)) {
-        if (match[3] === project.id) byId('wp-context').append(' ', link(match[1]+' ↗', match[2]));
+      for (const [, label, href] of (project.note || '').matchAll(/\[([^\]\n]{1,70})\]\((\/production\/(?:episodes|visual-lab)\/(?:[\w-]+\/)+[\w-]+\.html)\)/g)) {
+        if (href.startsWith('/production/episodes/' + project.id + '/') ||
+            href.startsWith('/production/visual-lab/' + channel.id + '-research/')) {
+          byId('wp-context').append(' ', link(label+' ↗', href, channel.id));
+        }
       }
       byId('wp-video-count').textContent = videoSteps.filter(s => project.checks[s[0]]).length + '/' + videoSteps.length + ' bước';
       checks(byId('wp-video-checks'), videoSteps, project.checks, 'video-check');

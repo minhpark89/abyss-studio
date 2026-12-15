@@ -1,0 +1,33 @@
+# RTK v1.3+ Output Compression Profile for Abyss Studio (0 USD, Windows Native)
+# Compresses noisy stdout/stderr from ffmpeg, ffprobe, node --test, pytest, playwright, git by 60-90%
+# so Codex CLI / Symphony Daemon spends tokens on real errors instead of progress bars.
+
+[general]
+max_lines = 120
+strip_ansi = true
+
+[filters.ffmpeg]
+match_command = ["ffmpeg", "ffmpeg.exe"]
+drop_patterns = [
+  "^frame=\\s*\\d+",
+  "^size=\\s*\\d+",
+  "^\\s*configuration:",
+  "^\\s*lib(av|sw|post)",
+  "^\\s*built with ",
+  "^Press \\[q\\] to stop"
+]
+keep_patterns = [
+  "(?i)error|invalid|failed|vmaf|ssim|psnr|lufs|duration|video:|audio:|stream #|nvenc|cuda"
+]
+
+[filters.ffprobe]
+match_command = ["ffprobe", "ffprobe.exe"]
+drop_patterns = ["^\\s*built with ", "^\\s*configuration:"]
+
+[filters.playwright]
+match_command = ["playwright", "node", "node.exe"]
+keep_patterns = ["(?i)fail|error|not ok|pass|ok \\d+|duration_ms|assertion|timeout|pageerror"]
+
+[filters.pytest]
+match_command = ["pytest", "python", "python.exe"]
+keep_patterns = ["(?i)fail|error|traceback|passed|ok|vmaf|delta|saved|checkpoint"]

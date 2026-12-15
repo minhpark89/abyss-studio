@@ -3,16 +3,16 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {data, root} from './config.js';
+import {data, root, production} from './config.js';
 import {fieldnotesSeries, readProductionJSON} from './production-index.js';
 import {channelBoard} from './channel-board.js';
 
 const run = promisify(execFile);
 const feedFile = path.join(data, 'fieldnotes-feed.json');
 const logFile = process.env.ABYSS_FIELDNOTES_METRICS || path.join(data, 'fieldnotes-metrics.json');
-const loadState = () => readProductionJSON(path.join(root, 'production/state.json'));
+const loadState = () => readProductionJSON(path.join(production, 'state.json'));
 const loadMetrics = () => readProductionJSON(logFile, []);
-const checkpointFile = path.join(root,'production/channels/abyss-fieldnotes/checkpoint.json');
+const checkpointFile = path.join(production,'channels/abyss-fieldnotes/checkpoint.json');
 let pending, lastAttempt = 0, feedError = '';
 
 export function updateFeed(force = false) {
@@ -38,7 +38,7 @@ export function fieldnotes() {
   const state = loadState();
   const checkpoint = readProductionJSON(checkpointFile);
   const feed = readProductionJSON(feedFile, {videos:{}});
-  const historical = readProductionJSON(path.join(root,'production/channels/abyss-fieldnotes/evidence/publication-2026-11-20.json'));
+  const historical = readProductionJSON(path.join(production,'channels/abyss-fieldnotes/evidence/publication-2026-11-20.json'));
   const episodes = state.episodes.filter(ep => /^D\d{3}$/.test(ep.id) &&
     (ep.active_build || ep.publication?.url || ep.id === state.active_episode || ep.id === checkpoint.episode)).concat(fieldnotesSeries()).map(ep => {
     const [videoId,video] = publicVideo(ep,feed.videos);

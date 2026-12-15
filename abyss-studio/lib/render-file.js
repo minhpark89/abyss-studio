@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {root} from './config.js';
+import {root, production} from './config.js';
 
 const libraries = [
-  ['/production/episodes/', path.join(root,'production/episodes')],
+  ['/production/episodes/', path.join(production,'episodes')],
   ['/factory/',path.resolve(root,'../codex-video-factory/production')]
 ];
 

@@ -3,12 +3,15 @@ const path=require('node:path');
 const {spawn,execFile}=require('node:child_process');
 const {promisify}=require('node:util');
 const root=path.resolve(__dirname,'..');
+const dataRoot=process.env.ABYSS_DATA_DIR?path.resolve(process.env.ABYSS_DATA_DIR):root;
+const dataDir=path.join(dataRoot,'data');
+fs.mkdirSync(dataDir,{recursive:true});
 const port=Number(process.env.NATIVE_STUDIO_PORT||4320);
 if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid Studio port');
 const studioOrigin='http://127.0.0.1:'+port;
 async function reachable(url){try{return (await fetch(url,{signal:AbortSignal.timeout(1500)})).ok;}catch{return false;}}
 function background(script,logName,overrides={}){
- const fd=fs.openSync(path.join(root,'data',logName),'a');
+ const fd=fs.openSync(path.join(dataDir,logName),'a');
  const child=spawn(process.execPath,[path.join(root,script)],{cwd:root,env:{...process.env,...overrides,ELECTRON_RUN_AS_NODE:'1'},windowsHide:true,detached:true,stdio:['ignore',fd,fd]});
  child.on('error',()=>{});child.unref();fs.closeSync(fd);return child;
 }

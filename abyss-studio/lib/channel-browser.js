@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
-import {data, root, requireResearch} from './config.js';
+import {data, production, requireResearch} from './config.js';
 import {monitorIdentities} from './channel-monitor.js';
 
 const {chromium} = requireResearch('playwright');
@@ -10,7 +10,7 @@ async function workspace(channel, surface) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(channel)) throw Error('Mã kênh không hợp lệ.');
   if (process.env.ABYSS_BACKGROUND_CHANNEL && process.env.ABYSS_BACKGROUND_CHANNEL !== channel)
     throw Error('Tác vụ thuộc một phiên kênh khác.');
-  const file = path.join(root, 'production/channels', channel, 'checkpoint.json');
+  const file = path.join(production, 'channels', channel, 'checkpoint.json');
   const cp = JSON.parse((await fs.readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
   if (cp.slug !== channel) throw Error('Checkpoint khác kênh.');
   const profiles = path.join(data, 'channel-browsers');

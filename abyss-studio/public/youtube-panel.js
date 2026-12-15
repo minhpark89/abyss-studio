@@ -446,4 +446,7 @@ followSetupLink();show(null,true);
 reload();
 addEventListener('focus',()=>reload(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)reload(true);});
-setInterval(()=>{if(!document.hidden)reload();},5000);
+import('./sse-client.js').then(({onStudioEvent,getSseStatus})=>{
+  onStudioEvent(['youtube','monitor'],()=>{if(!document.hidden)reload();});
+  setInterval(()=>{if(!document.hidden && !getSseStatus().online)reload();},60000);
+}).catch(()=>{setInterval(()=>{if(!document.hidden)reload();},30000);});

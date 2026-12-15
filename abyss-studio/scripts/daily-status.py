@@ -1,11 +1,12 @@
 """Read/validate persistent production state. Never generates or publishes."""
-import argparse, hashlib, json, sys
+import argparse, hashlib, json, os, sys
 from pathlib import Path
+from published_media import archived_files
 
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(os.environ['ABYSS_DATA_DIR']).resolve() if os.environ.get('ABYSS_DATA_DIR') else Path(__file__).resolve().parent.parent
 
 def validate(root, state_override=None):
     prod=root/'production'
@@ -22,6 +23,7 @@ def validate(root, state_override=None):
         if not set(p['source_ids']).issubset(sources): issues.append(p['id']+': unknown source ID')
         if not p['question_text'] or len(p['beats'])<3: issues.append(p['id']+': incomplete story')
     job_markers=set()
+    archived = archived_files(prod/'channels/abyss-fieldnotes')
     for ep in state['episodes']:
         folder=prod/'episodes'/ep['id']
         if not (folder/'BRIEF.md').is_file(): issues.append(ep['id']+': missing brief')
@@ -37,7 +39,11 @@ def validate(root, state_override=None):
             for evidence in c.get('evidence',[]):
                 path=(root/evidence['path']).resolve()
                 if not path.is_relative_to(root.resolve()): issues.append(ep['id']+': evidence outside workspace');continue
-                if not path.is_file(): issues.append(ep['id']+': evidence missing '+evidence['path']);continue
+                if not path.is_file():
+                    receipt = archived.get(path.relative_to(root.resolve()).as_posix())
+                    if not receipt or receipt[1] != evidence.get('sha256'):
+                        issues.append(ep['id']+': evidence missing '+evidence['path'])
+                    continue
                 if hashlib.sha256(path.read_bytes()).hexdigest()!=evidence.get('sha256'): issues.append(ep['id']+': stale evidence '+evidence['path'])
         if next_stage and ep['stage']!=next_stage: issues.append(ep['id']+': current stage does not match earliest unfinished checkpoint')
         if ep['status']=='ready_for_user_review' and next_stage: issues.append(ep['id']+': ready without all production checkpoints')

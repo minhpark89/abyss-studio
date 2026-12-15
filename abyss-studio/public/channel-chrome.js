@@ -176,7 +176,9 @@ export function chromeManager(root){
     el('personal').hidden=!pc;el('network').hidden=pc && !profile;
     el('pc-network').hidden=!pc || !profile;el('dedicated-help').hidden=pc;
     el('proxy-label').textContent=pc?'Proxy của '+(profile?.name||'hồ sơ'):'Proxy cho Chrome riêng';
-    const connection={offline:'Chưa thấy tiện ích kết nối. Nếu đã cài, hãy bật Abyss Proxy trong đúng hồ sơ Chrome.',pending:'Đang chờ Chrome áp dụng.',blocked:'Chrome hoặc tiện ích khác đang kiểm soát proxy.',applied:profile?.proxy?'Chrome đã áp dụng proxy.':'Tiện ích đã kết nối. Hồ sơ dùng cấu hình mạng của Chrome.'};
+    const connection={offline:'Chưa thấy tiện ích kết nối. Nếu đã cài, hãy bật Abyss Proxy trong đúng hồ sơ Chrome.',pending:'Đang chờ Chrome áp dụng.',
+      blocked:'Chrome chưa xác nhận proxy. Mở chrome://extensions trong hồ sơ này, tắt tiện ích VPN hoặc proxy đang dùng chung và giữ Abyss Proxy bật. Nếu Chrome khóa công tắc, kiểm tra chrome://policy.',
+      applied:profile?.proxy?'Chrome đã áp dụng proxy.':'Tiện ích đã kết nối. Hồ sơ dùng cấu hình mạng của Chrome.'};
     el('connection').textContent=profileCapable?(connection[profile?.connection]||''):'Mở lại dịch vụ Abyss để quản lý proxy hồ sơ.';
     el('extension').disabled=!editable;
     el('mode').disabled=el('profile').disabled=!ready;

@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {root} from './config.js';
+import {root, production} from './config.js';
 import {readProductionJSON as read} from './production-index.js';
 
 const run = promisify(execFile);
@@ -23,7 +23,7 @@ export async function publishedMedia(input) {
 }
 
 export function publicLibrary(channel, observation) {
-  const folder = path.join(root, 'production/channels', channel.id);
+  const folder = path.join(production, 'channels', channel.id);
   const videos = new Map((observation.videos || []).map(v => [v.id, v]));
   const name = channel.cp?.public_observations;
   if (/^evidence\/[\w-]+\.json$/.test(name || '')) {

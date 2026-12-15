@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {root,data} from './config.js';
+import {root,dataRoot,data,production} from './config.js';
 import {fieldnotesSeries, readProductionJSON as read} from './production-index.js';
 import {dailyReport,youtubeStatus} from './youtube-dashboard.js';
 import {channelBoard} from './channel-board.js';
@@ -12,11 +12,11 @@ import {episodeProjects,videoResults,workplans} from './channel-workplan.js';
 import {publicLibrary} from './published-media.js';
 
 const run=promisify(execFile);
-const folder=path.join(root,'production/channels');
+const folder=path.join(production,'channels');
 const primary='UC0HHGW2X_MPmuB8CQ_HzV_Q';
 const pending=new Map(), attempts=new Map();
 let schedulerPromise, schedulerAt=0;
-const local=file=>typeof file==='string' && /^production\/(?:episodes|visual-lab)\/[\w/-]+\.(html|jpg|png|jpeg)$/.test(file) && fs.existsSync(path.join(root,file)) ? '/'+file:null;
+const local=file=>typeof file==='string' && /^production\/(?:episodes|visual-lab)\/[\w/-]+\.(html|jpg|png|jpeg)$/.test(file) && fs.existsSync(path.join(dataRoot,file)) ? '/'+file:null;
 
 const linkFile=path.join(data,'channel-links.json');
 function profiles(){
@@ -55,14 +55,29 @@ export function linkMonitorChannel(id,yt,expected){
   try{fs.writeFileSync(tmp,JSON.stringify(links,null,2),{flag:'wx'});fs.renameSync(tmp,linkFile);}finally{fs.rmSync(tmp,{force:true});}
   return {ok:true};
 }
+let schedulerCache = {rows: [], at: null, loading: true};
+let schedulerInFlight = null;
+function refreshSchedulerAsync(){
+  if(schedulerInFlight)return schedulerInFlight;
+  schedulerAt=Date.now();
+  const script="$rows=foreach($n in @('Abyss Channel Monitor','Abyss Fieldnotes Daily Analytics')){ $task=Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue; if($task){ $i=$task|Get-ScheduledTaskInfo; [PSCustomObject]@{name=$n;state=$task.State.ToString();next=if($i.NextRunTime.Year -gt 2000){$i.NextRunTime.ToUniversalTime().ToString('o')};last=if($i.LastRunTime.Year -gt 2000){$i.LastRunTime.ToUniversalTime().ToString('o')};result=$i.LastTaskResult} } }; ConvertTo-Json -InputObject @($rows) -Compress";
+  schedulerInFlight=run('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{windowsHide:true,timeout:12000})
+    .then(({stdout})=>{
+      const parsed = stdout.trim() ? JSON.parse(stdout.trim()) : [];
+      schedulerCache={rows:Array.isArray(parsed)?parsed:[parsed],at:new Date().toISOString()};
+      return schedulerCache;
+    },()=>{
+      schedulerCache={rows:schedulerCache.rows||[],at:schedulerCache.at,error:'Chưa đọc được Windows Task Scheduler.'};
+      return schedulerCache;
+    })
+    .finally(()=>{schedulerInFlight=null;});
+  return schedulerInFlight;
+}
 function scheduler(){
-  if(!schedulerPromise || Date.now()-schedulerAt>60000){
-    schedulerAt=Date.now();
-    const script="$rows=foreach($n in @('Abyss Channel Monitor','Abyss Fieldnotes Daily Analytics')){ $task=Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue; if($task){ $i=$task|Get-ScheduledTaskInfo; [PSCustomObject]@{name=$n;state=$task.State.ToString();next=if($i.NextRunTime.Year -gt 2000){$i.NextRunTime.ToUniversalTime().ToString('o')};last=if($i.LastRunTime.Year -gt 2000){$i.LastRunTime.ToUniversalTime().ToString('o')};result=$i.LastTaskResult} } }; ConvertTo-Json -InputObject @($rows) -Compress";
-    schedulerPromise=run('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{windowsHide:true,timeout:12000})
-      .then(({stdout})=>({rows:JSON.parse(stdout.trim()),at:new Date().toISOString()}),()=>({rows:[],error:'Chưa đọc được Windows Task Scheduler.'}));
+  if(!schedulerAt || Date.now()-schedulerAt>60000){
+    refreshSchedulerAsync().catch(()=>{});
   }
-  return schedulerPromise;
+  return schedulerCache;
 }
 export async function refreshChannel(id){
   const {selected:c}=select(id);
@@ -99,7 +114,7 @@ function combine(episodes,obs){
     }
     const build=ep.active_build || {},thumb=build.thumbnails?.[0];
     const manifest=build.delivery_manifest?.path;
-    const releaseTitle=typeof manifest==='string' && /^production\/episodes\/[\w/-]+\/manifest\.json$/.test(manifest)?read(path.join(root,manifest))?.title:null;
+    const releaseTitle=typeof manifest==='string' && /^production\/episodes\/[\w/-]+\/manifest\.json$/.test(manifest)?read(path.join(dataRoot,manifest))?.title:null;
     if(!v){
       if(!build.version && !ep.publication?.url && ep.publication?.status!=='owner_reported_scheduled')continue;
       v={title:releaseTitle || ep.title,status:ep.publication?.status==='owner_reported_scheduled'?'ownerScheduled':'local',
@@ -116,17 +131,17 @@ function combine(episodes,obs){
 export function saveChannelWorkplan(input){
   if(typeof input.channel!=='string' || !input.channel)throw Object.assign(Error('Chọn kênh trước khi lưu kế hoạch.'),{status:400});
   const {selected}=select(input.channel);
-  const episodes=selected.id==='abyss-fieldnotes'?[...read(path.join(root,'production/state.json')).episodes,...fieldnotesSeries()]:[];
+  const episodes=selected.id==='abyss-fieldnotes'?[...read(path.join(production,'state.json')).episodes,...fieldnotesSeries()]:[];
   return workplans.save(selected.id,episodeProjects(selected.cp,episodes),input);
 }
 export async function channelMonitor(id,planDay){
   const {list,selected:c}=select(id),cp=c.cp;
   const report=c.yt?dailyReport('latest',c.yt):null;
   const primaryChannel=c.yt===primary;
-  const state=primaryChannel?read(path.join(root,'production/state.json')):null;
-  const current=state?.episodes.find(ep=>ep.id===cp?.episode);
+  const state=primaryChannel?read(path.join(production,'state.json')):null;
   const obs=publicLibrary(c,observed(c));
   const episodes=state?[...state.episodes,...fieldnotesSeries()]:[];
+  const current=episodes.find(ep=>ep.id===cp?.episode);
   const rows=combine(episodes,obs);
   if(cp && !state && cp.master){
     const matches=rows.filter(v=>v.title===cp.title && v.status==='public');

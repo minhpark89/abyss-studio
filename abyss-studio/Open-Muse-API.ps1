@@ -14,4 +14,6 @@ if(-not (Test-Path -LiteralPath $electronPath)){throw 'Không tìm thấy bộ c
 # The visible window is requested by the owner. Services are started hidden by
 # desktop/services.cjs; no URL or Chrome profile is launched by this entry point.
 $entry=if ($Accounts) {'desktop\accounts.cjs'} else {'desktop\main.cjs'}
-Start-Process -FilePath $electronPath -ArgumentList ('"'+(Join-Path $PSScriptRoot $entry)+'"') -WorkingDirectory $PSScriptRoot
+$launchArgs = @('"'+(Join-Path $PSScriptRoot $entry)+'"')
+if (-not $Accounts) { $launchArgs += '--main-menu' }
+Start-Process -FilePath $electronPath -ArgumentList $launchArgs -WorkingDirectory $PSScriptRoot

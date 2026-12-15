@@ -1,11 +1,12 @@
 {
   "name": "abyss-production-studio",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node native-server.js",
-    "desktop": "electron desktop/main.cjs"
+    "desktop": "electron desktop/main.cjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "electron": "45.0.0",

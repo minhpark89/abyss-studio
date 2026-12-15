@@ -285,7 +285,10 @@ function refreshBoard(){
 }
 addEventListener('hashchange',load);addEventListener('focus',refreshBoard);
 document.addEventListener('visibilitychange',refreshBoard);
-setInterval(refreshBoard,15000);
+import('./sse-client.js').then(({onStudioEvent,getSseStatus})=>{
+ onStudioEvent(['channels','monitor'],()=>refreshBoard());
+ setInterval(()=>{if(!getSseStatus().online)refreshBoard();},60000);
+}).catch(()=>{setInterval(refreshBoard,30000);});
 $('#refresh').addEventListener('click',()=>{catalogAt=0;legacyBriefs.clear();load();});
 monitorLinks(selected.startsWith('workspace:')?selected.slice(10):null);
 load();

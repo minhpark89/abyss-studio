@@ -1,0 +1,42 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|shell|apply_patch|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -X utf8 -c \"import os,pathlib,runpy,sys; c=os.environ.get('ABYSS_CODE_DIR'); p=pathlib.Path(c) if c else next((d/'abyss-studio' if (d/'abyss-studio/scripts/codex-hooks/pre_tool_use.py').is_file() else d for d in [pathlib.Path.cwd(),*pathlib.Path.cwd().parents] if (d/'abyss-studio/scripts/codex-hooks/pre_tool_use.py').is_file() or (d/'scripts/codex-hooks/pre_tool_use.py').is_file()),None); p and runpy.run_path(str(p/'scripts/codex-hooks/pre_tool_use.py'),run_name='__main__')\"",
+            "timeout": 10,
+            "statusMessage": "Abyss PreToolUse guardrail..."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -X utf8 -c \"import os,pathlib,runpy,sys; c=os.environ.get('ABYSS_CODE_DIR'); p=pathlib.Path(c) if c else next((d/'abyss-studio' if (d/'abyss-studio/scripts/codex-hooks/post_tool_use.py').is_file() else d for d in [pathlib.Path.cwd(),*pathlib.Path.cwd().parents] if (d/'abyss-studio/scripts/codex-hooks/post_tool_use.py').is_file() or (d/'scripts/codex-hooks/post_tool_use.py').is_file()),None); p and runpy.run_path(str(p/'scripts/codex-hooks/post_tool_use.py'),run_name='__main__')\"",
+            "timeout": 10,
+            "statusMessage": "Abyss JSON & 3D modularity check..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -X utf8 -c \"import os,pathlib,runpy,sys; c=os.environ.get('ABYSS_CODE_DIR'); p=pathlib.Path(c) if c else next((d/'abyss-studio' if (d/'abyss-studio/scripts/codex-hooks/stop_gate.py').is_file() else d for d in [pathlib.Path.cwd(),*pathlib.Path.cwd().parents] if (d/'abyss-studio/scripts/codex-hooks/stop_gate.py').is_file() or (d/'scripts/codex-hooks/stop_gate.py').is_file()),None); p and runpy.run_path(str(p/'scripts/codex-hooks/stop_gate.py'),run_name='__main__')\"",
+            "timeout": 30,
+            "statusMessage": "Abyss channel checkpoint & en-US verification..."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -5,6 +5,20 @@ export async function packagedSeries() {
   return res.json();
 }
 
+// Standalone review documents get the app's toolbar when opened from a channel screen.
+export function reviewPath(value) {
+  return typeof value === 'string' && /^\/production\/(?:episodes|channels|visual-lab)\/(?:[\w-]+\/)+[\w.-]+\.html$/.test(value) ? value : null;
+}
+
+export function reviewRoomHref(file, channel) {
+  if (!reviewPath(file)) return file;
+  const home = new URL('/', location.origin);
+  if (channel) home.searchParams.set('workspace', channel);
+  home.searchParams.set('from', location.pathname + location.search + location.hash);
+  home.hash = 'watch=' + file;
+  return home.pathname + home.search + home.hash;
+}
+
 export function renderActions(file,notify) {
   const group = document.createElement('span');
   group.className = 'render-actions';

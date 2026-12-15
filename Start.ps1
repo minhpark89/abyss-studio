@@ -1,12 +1,24 @@
-param([switch]$Headless)
+param(
+    [switch]$Headless,
+    [string]$DataDir,
+    [ValidateSet('standalone','hub','worker','hybrid')][string]$Role,
+    [string]$HubUrl
+)
 $ErrorActionPreference = 'Stop'
 $studio = Join-Path $PSScriptRoot 'abyss-studio'
+$dataRoot = if ($DataDir) { [IO.Path]::GetFullPath($DataDir) } elseif ($env:ABYSS_DATA_DIR) { [IO.Path]::GetFullPath($env:ABYSS_DATA_DIR) } else { $studio }
+if ($DataDir) { $env:ABYSS_DATA_DIR = $dataRoot }
+if ($Role) { $env:ABYSS_ROLE = $Role }
+if ($HubUrl) { $env:ABYSS_HUB_URL = $HubUrl }
 if ($Headless) {
     & python -X utf8 (Join-Path $PSScriptRoot 'update_app.py') --on-start --headless
     if ($LASTEXITCODE -ne 0) { throw 'Update failed' }
 }
-if (-not (Test-Path -LiteralPath (Join-Path $studio 'data/channel-board.json'))) {
+if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'data/channel-board.json'))) {
     & (Join-Path $PSScriptRoot 'Setup.ps1') -Headless
+}
+if (($env:ABYSS_ROLE -in @('worker','hybrid')) -and $env:ABYSS_HUB_URL) {
+    Start-Process -FilePath (Get-Command node.exe).Source -ArgumentList 'scripts/fleet-worker.mjs' -WorkingDirectory $studio -WindowStyle Hidden
 }
 Push-Location $studio
 try {

@@ -1,185 +1,222 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 32 32">
-<symbol id="brand" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2d5047" stroke="none"/><path transform="translate(3.2 2.8) scale(.8)" fill="none" stroke="#c4f2d8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M4 24 15.2 5.5a.95.95 0 0 1 1.6 0L28 24M10 24l6-10 6 10M6 28h20"/></symbol>
-<!-- Lucide 0.468.0 · see third-party/lucide-LICENSE.txt -->
+<defs>
+  <linearGradient id="brand-bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#143a35"/>
+    <stop offset="100%" stop-color="#0b1b21"/>
+  </linearGradient>
+</defs>
+<symbol id="brand" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8.5" fill="url(#brand-bg)" stroke="#7ef0d0" stroke-opacity="0.28" stroke-width="1"/>
+  <path transform="translate(3.2 2.8) scale(.8)" fill="#5eead4" fill-opacity="0.18" stroke="none" d="M10 24l6-10 6 10Z"/>
+  <path transform="translate(3.2 2.8) scale(.8)" fill="none" stroke="#8ff5d6" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M4 24 15.2 5.5a.95.95 0 0 1 1.6 0L28 24M10 24l6-10 6 10M6 28h20"/>
+</symbol>
+<!-- Lucide-inspired Duotone Cinema Icons (24x24, stroke 1.75 + duotone backplate) -->
 <symbol id="dashboard" viewBox="0 0 24 24">
-  <rect width="7" height="9" x="3" y="3" rx="1" />
-  <rect width="7" height="5" x="14" y="3" rx="1" />
-  <rect width="7" height="9" x="14" y="12" rx="1" />
-  <rect width="7" height="5" x="3" y="16" rx="1" />
+  <rect width="7" height="9" x="3" y="3" rx="1.5" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <rect width="7" height="9" x="14" y="12" rx="1.5" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <rect width="7" height="9" x="3" y="3" rx="1.5"/>
+  <rect width="7" height="5" x="14" y="3" rx="1.5"/>
+  <rect width="7" height="9" x="14" y="12" rx="1.5"/>
+  <rect width="7" height="5" x="3" y="16" rx="1.5"/>
 </symbol>
 <symbol id="monitor" viewBox="0 0 24 24">
-  <path d="M12 16v5" />
-  <path d="M16 14v7" />
-  <path d="M20 10v11" />
-  <path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15" />
-  <path d="M4 18v3" />
-  <path d="M8 14v7" />
+  <path d="M4 21v-3l5-9 4 4 7-10v18Z" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <path d="M12 16v5"/><path d="M16 14v7"/><path d="M20 10v11"/>
+  <path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/>
+  <path d="M4 18v3"/><path d="M8 14v7"/>
 </symbol>
 <symbol id="channels" viewBox="0 0 24 24">
-  <rect width="18" height="18" x="3" y="3" rx="2" />
-  <path d="M3 9h18" />
-  <path d="M9 21V9" />
+  <rect width="8" height="8" x="3" y="3" rx="2" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <rect width="8" height="8" x="13" y="13" rx="2" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <rect width="8" height="8" x="3" y="3" rx="2"/>
+  <rect width="8" height="8" x="13" y="3" rx="2"/>
+  <rect width="8" height="8" x="3" y="13" rx="2"/>
+  <rect width="8" height="8" x="13" y="13" rx="2"/>
 </symbol>
 <symbol id="clapper" viewBox="0 0 24 24">
-  <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" />
-  <path d="m6.2 5.3 3.1 3.9" />
-  <path d="m12.4 3.4 3.1 4" />
-  <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+  <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/>
+  <path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/>
+  <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>
 </symbol>
 <symbol id="sliders" viewBox="0 0 24 24">
-  <line x1="21" x2="14" y1="4" y2="4" />
-  <line x1="10" x2="3" y1="4" y2="4" />
-  <line x1="21" x2="12" y1="12" y2="12" />
-  <line x1="8" x2="3" y1="12" y2="12" />
-  <line x1="21" x2="16" y1="20" y2="20" />
-  <line x1="12" x2="3" y1="20" y2="20" />
-  <line x1="14" x2="14" y1="2" y2="6" />
-  <line x1="8" x2="8" y1="10" y2="14" />
-  <line x1="16" x2="16" y1="18" y2="22" />
+  <circle cx="14" cy="4" r="2.2" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.22)"/>
+  <circle cx="8" cy="12" r="2.2" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.22)"/>
+  <circle cx="16" cy="20" r="2.2" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.22)"/>
+  <line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/>
+  <line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/>
+  <line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/>
+  <line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>
 </symbol>
 <symbol id="review" viewBox="0 0 24 24">
-  <path d="M10 7.75a.75.75 0 0 1 1.142-.638l3.664 2.249a.75.75 0 0 1 0 1.278l-3.664 2.25a.75.75 0 0 1-1.142-.64z" />
-  <path d="M12 17v4" />
-  <path d="M8 21h8" />
-  <rect x="2" y="3" width="20" height="14" rx="2" />
+  <rect x="2" y="3" width="20" height="14" rx="2" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.16)"/>
+  <path d="M10 7.75a.75.75 0 0 1 1.142-.638l3.664 2.249a.75.75 0 0 1 0 1.278l-3.664 2.25a.75.75 0 0 1-1.142-.64z" fill="currentColor" style="fill-opacity:var(--icon-tone,0.34)"/>
+  <path d="M12 17v4"/><path d="M8 21h8"/>
+  <rect x="2" y="3" width="20" height="14" rx="2"/>
 </symbol>
 <symbol id="schedule" viewBox="0 0 24 24">
-  <path d="M8 2v4" />
-  <path d="M16 2v4" />
-  <rect width="18" height="18" x="3" y="4" rx="2" />
-  <path d="M3 10h18" />
-  <path d="M8 14h.01" />
-  <path d="M12 14h.01" />
-  <path d="M16 14h.01" />
-  <path d="M8 18h.01" />
-  <path d="M12 18h.01" />
-  <path d="M16 18h.01" />
+  <rect width="18" height="6" x="3" y="4" rx="2" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <path d="M8 2v4"/><path d="M16 2v4"/>
+  <rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>
+  <path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/>
+  <path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>
 </symbol>
 <symbol id="archive" viewBox="0 0 24 24">
-  <rect width="20" height="5" x="2" y="3" rx="1" />
-  <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
-  <path d="M10 12h4" />
+  <rect width="20" height="5" x="2" y="3" rx="1" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <rect width="20" height="5" x="2" y="3" rx="1"/>
+  <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>
 </symbol>
 <symbol id="pipeline" viewBox="0 0 24 24">
-  <rect width="8" height="8" x="3" y="3" rx="2" />
-  <path d="M7 11v4a2 2 0 0 0 2 2h4" />
-  <rect width="8" height="8" x="13" y="13" rx="2" />
+  <rect width="8" height="8" x="3" y="3" rx="2" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <rect width="8" height="8" x="13" y="13" rx="2" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <rect width="8" height="8" x="3" y="3" rx="2"/>
+  <path d="M7 11v4a2 2 0 0 0 2 2h4"/>
+  <rect width="8" height="8" x="13" y="13" rx="2"/>
 </symbol>
 <symbol id="library" viewBox="0 0 24 24">
-  <path d="M7 2h10" />
-  <path d="M5 6h14" />
-  <rect width="18" height="12" x="3" y="10" rx="2" />
+  <rect width="18" height="12" x="3" y="10" rx="2" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <path d="M7 2h10"/><path d="M5 6h14"/>
+  <rect width="18" height="12" x="3" y="10" rx="2"/>
 </symbol>
 <symbol id="radar" viewBox="0 0 24 24">
-  <path d="M19.07 4.93A10 10 0 0 0 6.99 3.34" />
-  <path d="M4 6h.01" />
-  <path d="M2.29 9.62A10 10 0 1 0 21.31 8.35" />
-  <path d="M16.24 7.76A6 6 0 1 0 8.23 16.67" />
-  <path d="M12 18h.01" />
-  <path d="M17.99 11.66A6 6 0 0 1 15.77 16.67" />
-  <circle cx="12" cy="12" r="2" />
-  <path d="m13.41 10.59 5.66-5.66" />
+  <path d="M12 12 19.07 4.93A10 10 0 0 1 22 12Z" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.22)"/>
+  <path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/>
+  <path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/>
+  <path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/>
+  <circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/>
 </symbol>
 <symbol id="refresh" viewBox="0 0 24 24">
-  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
-  <path d="M21 3v5h-5" />
-  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
-  <path d="M8 16H3v5" />
+  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>
+  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>
 </symbol>
 <symbol id="menu" viewBox="0 0 24 24">
-  <line x1="4" x2="20" y1="12" y2="12" />
-  <line x1="4" x2="20" y1="6" y2="6" />
-  <line x1="4" x2="20" y1="18" y2="18" />
+  <line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>
 </symbol>
-<symbol id="chevron" viewBox="0 0 24 24">
-  <path d="m6 9 6 6 6-6" />
-</symbol>
+<symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="plus" viewBox="0 0 24 24">
-  <path d="M5 12h14" />
-  <path d="M12 5v14" />
+  <circle cx="12" cy="12" r="9" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.14)"/>
+  <path d="M5 12h14"/><path d="M12 5v14"/>
 </symbol>
 <symbol id="search" viewBox="0 0 24 24">
-  <circle cx="11" cy="11" r="8" />
-  <path d="m21 21-4.3-4.3" />
+  <circle cx="11" cy="11" r="8" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.16)"/>
+  <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
 </symbol>
 <symbol id="kanban" viewBox="0 0 24 24">
-  <rect width="18" height="18" x="3" y="3" rx="2" />
-  <path d="M9 3v18" />
-  <path d="M15 3v18" />
+  <rect width="6" height="18" x="9" y="3" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/>
 </symbol>
 <symbol id="list" viewBox="0 0 24 24">
-  <path d="M3 12h.01" />
-  <path d="M3 18h.01" />
-  <path d="M3 6h.01" />
-  <path d="M8 12h13" />
-  <path d="M8 18h13" />
-  <path d="M8 6h13" />
+  <path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/>
+  <path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>
 </symbol>
-<symbol id="arrow" viewBox="0 0 24 24">
-  <path d="M7 7h10v10" />
-  <path d="M7 17 17 7" />
-</symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
 <symbol id="layers" viewBox="0 0 24 24">
-  <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />
-  <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
-  <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+  <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" fill="currentColor" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/>
+  <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>
 </symbol>
 <symbol id="film" viewBox="0 0 24 24">
-  <rect width="18" height="18" x="3" y="3" rx="2" />
-  <path d="M7 3v18" />
-  <path d="M3 7.5h4" />
-  <path d="M3 12h18" />
-  <path d="M3 16.5h4" />
-  <path d="M17 3v18" />
-  <path d="M17 7.5h4" />
-  <path d="M17 16.5h4" />
+  <rect width="4" height="18" x="3" y="3" rx="1" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <rect width="4" height="18" x="17" y="3" rx="1" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/>
 </symbol>
 <symbol id="users" viewBox="0 0 24 24">
-  <path d="M18 21a8 8 0 0 0-16 0" />
-  <circle cx="10" cy="8" r="5" />
-  <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" />
+  <circle cx="10" cy="8" r="5" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/>
 </symbol>
 <symbol id="eye" viewBox="0 0 24 24">
-  <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
-  <circle cx="12" cy="12" r="3" />
+  <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.24)"/>
+  <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+  <circle cx="12" cy="12" r="3"/>
 </symbol>
 <symbol id="clock" viewBox="0 0 24 24">
-  <circle cx="12" cy="12" r="10" />
-  <polyline points="12 6 12 12 16.5 12" />
+  <circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.16)"/>
+  <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16.5 12"/>
 </symbol>
-<symbol id="check" viewBox="0 0 24 24">
-  <path d="M20 6 9 17l-5-5" />
-</symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
 <symbol id="flag" viewBox="0 0 24 24">
-  <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-  <line x1="4" x2="4" y1="22" y2="15" />
+  <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" fill="currentColor" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <line x1="4" x2="4" y1="22" y2="15"/>
 </symbol>
 <symbol id="posting" viewBox="0 0 24 24">
-  <path d="M12 22v-9" />
-  <path d="M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z" />
-  <path d="M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13" />
-  <path d="M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z" />
+  <path d="M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L12.82 12.6a1.65 1.65 0 0 1-1.64 0L3 7.93a1.93 1.93 0 0 1 0-3.36z" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <path d="M12 22v-9"/>
+  <path d="M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z"/>
+  <path d="M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13"/>
+  <path d="M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z"/>
 </symbol>
 <symbol id="chrome" viewBox="0 0 24 24">
-  <rect width="18" height="18" x="3" y="3" rx="2" />
-  <path d="M3 9h18" />
-  <path d="M9 21V9" />
+  <rect width="18" height="5" x="3" y="3" rx="2" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.20)"/>
+  <circle cx="12" cy="14.5" r="3.5" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 8h18"/>
+  <path d="M6.5 5.5h.01"/><path d="M9.5 5.5h.01"/>
+  <circle cx="12" cy="14.5" r="3.5"/><path d="M8.5 14.5h7"/><path d="M12 11a5.5 5.5 0 0 1 0 7"/>
 </symbol>
 <symbol id="plan" viewBox="0 0 24 24">
-  <path d="M8 2v4" />
-  <path d="M16 2v4" />
-  <rect width="18" height="18" x="3" y="4" rx="2" />
-  <path d="M3 10h18" />
-  <path d="m9 16 2 2 4-4" />
+  <rect width="18" height="6" x="3" y="4" rx="2" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <path d="M8 2v4"/><path d="M16 2v4"/>
+  <rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>
 </symbol>
 <symbol id="folder" viewBox="0 0 24 24">
-  <path d="M12 10v6" />
-  <path d="M9 13h6" />
-  <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+  <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" fill="currentColor" style="fill-opacity:var(--icon-tone,0.16)"/>
+  <path d="M12 10v6"/><path d="M9 13h6"/>
 </symbol>
-<symbol id="step" viewBox="0 0 24 24">
-  <path d="M5 12h14" />
-  <path d="m12 5 7 7-7 7" />
+<symbol id="step" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+<!-- 12 New Duotone Cinema Symbols for Mission Control, Frame.io, Fleet & Expressive Voice -->
+<symbol id="inbox" viewBox="0 0 24 24">
+  <path d="M3 13h5l2 3h4l2-3h5v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.22)"/>
+  <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>
+  <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+  <path d="M12 3v6"/><path d="m9.5 6.5 2.5 2.5 2.5-2.5"/>
+</symbol>
+<symbol id="gpu-bolt" viewBox="0 0 24 24">
+  <rect x="4" y="4" width="16" height="16" rx="2.5" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <rect x="4" y="4" width="16" height="16" rx="2.5"/>
+  <path d="M9 2v2"/><path d="M15 2v2"/><path d="M9 20v2"/><path d="M15 20v2"/>
+  <path d="M2 9h2"/><path d="M2 15h2"/><path d="M20 9h2"/><path d="M20 15h2"/>
+  <path d="m13 7-4 6h4l-2 4 5-6h-4Z" fill="currentColor" style="fill-opacity:var(--icon-tone,0.34)"/>
+</symbol>
+<symbol id="play" viewBox="0 0 24 24">
+  <path d="M6.5 4.8a1 1 0 0 1 1.5-.86l11.2 6.8a1 1 0 0 1 0 1.72L8 19.26a1 1 0 0 1-1.5-.86Z" fill="currentColor" style="fill-opacity:var(--icon-tone,0.24)"/>
+</symbol>
+<symbol id="qa-shield" viewBox="0 0 24 24">
+  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" fill="currentColor" style="fill-opacity:var(--icon-tone,0.18)"/>
+  <path d="m9 12 2 2 4-4"/>
+</symbol>
+<symbol id="sparkles" viewBox="0 0 24 24">
+  <path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" fill="currentColor" style="fill-opacity:var(--icon-tone,0.24)"/>
+  <path d="M19 3v3"/><path d="M17.5 4.5h3"/><path d="M5 17v2.5"/><path d="M3.75 18.25h2.5"/>
+</symbol>
+<symbol id="waveform" viewBox="0 0 24 24">
+  <rect x="2" y="6" width="20" height="12" rx="6" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.15)"/>
+  <path d="M4 12v0"/><path d="M8 9v6"/><path d="M12 5v14"/><path d="M16 8v8"/><path d="M20 11v2"/>
+</symbol>
+<symbol id="dag-nodes" viewBox="0 0 24 24">
+  <circle cx="5" cy="12" r="3" fill="currentColor" style="fill-opacity:var(--icon-tone,0.22)"/>
+  <circle cx="19" cy="6" r="3" fill="currentColor" style="fill-opacity:var(--icon-tone,0.22)"/>
+  <circle cx="19" cy="18" r="3" fill="currentColor" style="fill-opacity:var(--icon-tone,0.22)"/>
+  <path d="M8 11.2C11.5 10.5 12.5 6.8 16 6.2"/><path d="M8 12.8C11.5 13.5 12.5 17.2 16 17.8"/>
+</symbol>
+<symbol id="command-k" viewBox="0 0 24 24">
+  <rect x="3" y="3" width="18" height="18" rx="4" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.16)"/>
+  <path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>
+</symbol>
+<symbol id="voice-mic" viewBox="0 0 24 24">
+  <rect x="9" y="2" width="6" height="11" rx="3" fill="currentColor" style="fill-opacity:var(--icon-tone,0.24)"/>
+  <path d="M5 10v2a7 7 0 0 0 14 0v-2"/><path d="M12 19v3"/><path d="M8 22h8"/>
+</symbol>
+<symbol id="ab-split" viewBox="0 0 24 24">
+  <path d="M12 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-8Z" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.20)"/>
+  <rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 2v20"/>
+</symbol>
+<symbol id="grid-sheet" viewBox="0 0 24 24">
+  <rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor" stroke="none" style="fill-opacity:var(--icon-tone,0.26)"/>
+  <rect x="3" y="3" width="18" height="18" rx="2"/>
+  <path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/>
+</symbol>
+<symbol id="pin-target" viewBox="0 0 24 24">
+  <circle cx="12" cy="12" r="4" fill="currentColor" style="fill-opacity:var(--icon-tone,0.24)"/>
+  <circle cx="12" cy="12" r="8"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/>
 </symbol>
 <!-- Channel stills from S01E03, PP02, RB004, SB09 and Weather Casebook setup-v3. -->
 <symbol id="cover-abyss-fieldnotes" viewBox="0 0 400 164"><image width="400" height="164" xlink:href="data:image/webp;base64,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"/></symbol>

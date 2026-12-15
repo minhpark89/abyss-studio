@@ -1,4 +1,5 @@
 import {mountAccountForm,accountControls,accountBadge,accountWarning} from './muse-accounts.js';
+import {onStudioEvent,getSseStatus} from './sse-client.js';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={draft:'Bản nháp',sending:'Đang xác nhận',queued:'Đang chờ',processing:'Muse đang tạo',completed:'Video đã sẵn sàng',failed:'Cần kiểm tra lỗi',unknown:'Cần đối chiếu',cancelled:'Đã hủy'};
@@ -71,7 +72,12 @@ export function initMuse(showNotice){
  $('#api-account-panel').onclick=async event=>{const b=event.target.closest('[data-account-refresh]');if(!b)return;b.disabled=true;b.textContent='Đang đọc…';try{const result=await post('account-refresh',{id:b.dataset.accountRefresh});gateway=result.gateway;accountSignature=null;renderService();notice(result.refreshed?'Đã cập nhật hạn mức từ Muse.':'Chưa có số liệu mới từ Muse; giữ lần kiểm gần nhất.');}catch(e){notice(e.message);b.disabled=false;}};
  addEventListener('hashchange',refreshMuse);addEventListener('online',refreshMuse);addEventListener('offline',()=>{connected=false;renderService();});
  document.addEventListener('visibilitychange',refreshMuse);
- setInterval(()=>{if(navigator.onLine)refreshMuse();},3000);
+ onStudioEvent(['muse'],()=>{if(navigator.onLine && !document.hidden)refreshMuse();});
+ setInterval(()=>{
+  if(!navigator.onLine || document.hidden)return;
+  const hasActive=(snapshot?.tasks||[]).some(t=>t.status==='queued'||t.status==='processing'||t.status==='sending');
+  if(hasActive || !getSseStatus().online)refreshMuse();
+ },8000);
  setInterval(()=>{if(!document.hidden && !$('#panel-production').hidden)tick();},1000);
  refreshMuse();
 }

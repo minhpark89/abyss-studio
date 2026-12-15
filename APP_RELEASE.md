@@ -1,6 +1,6 @@
 # Bàn giao ứng dụng Abyss Studio
 
-Phiên bản 1.1.0 phát hành ngày 08/12/2026 từ repo `minhpark89/abyss-studio`, nhánh `main`, tag `v1.1.0`. Mã commit đang cài xem bằng `git rev-parse --short HEAD` trong thư mục clone. Menu khay hệ thống hiển thị phiên bản desktop.
+Phiên bản 1.2.0 (chuẩn bị ngày 14/12/2026, kế thừa 1.1.0) dùng repo `minhpark89/abyss-studio`, nhánh `main`, tag `v1.2.0`. Bổ sung giao diện Dark Cinema + font Việt offline, Phòng duyệt Frame.io lọc theo kênh, Radar Bằng chứng Hình ảnh mở thẳng Chrome, Hộp thư Duyệt Gate 1, Fleet Tailscale + Work-Stealing Lease + FastCDC Delta Sync (`Setup-PC247-Node.ps1`), bộ Giọng đọc Cảm xúc đa ngôn ngữ và bộ tăng tốc cục bộ 0 USD. Mã commit đang cài xem bằng `git rev-parse --short HEAD` trong thư mục clone. Menu khay hệ thống hiển thị phiên bản desktop.
 
 ## Cài Windows và chọn kênh
 

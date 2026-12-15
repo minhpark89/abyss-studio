@@ -129,7 +129,7 @@ export function chromeArgs(settings,profiles,folder,url,effectiveProxy){
     if(!p)throw Error('Hãy chọn và lưu hồ sơ Chrome đang dùng cho kênh.');
     return ['--profile-directory='+p.directory,'--new-window',url];
   }
-  const args=['--user-data-dir='+folder,'--no-first-run','--no-default-browser-check'];
+  const args=['--user-data-dir='+folder,'--no-first-run','--no-default-browser-check','--disable-background-mode'];
   if(settings.hasProxyAuth && !/^http:\/\/127\.0\.0\.1:\d+$/.test(effectiveProxy))throw Error('Chưa kết nối được bộ xác thực proxy.');
   const network=effectiveProxy ?? settings.proxy;
   if(network)args.push('--proxy-server='+proxyServer(network),'--proxy-bypass-list=localhost;127.0.0.1;[::1]');
@@ -137,18 +137,50 @@ export function chromeArgs(settings,profiles,folder,url,effectiveProxy){
 }
 // Chrome forwards new tabs to a running process for the same user-data directory.
 // A changed proxy only takes effect after the owner closes that dedicated browser.
-async function verifyRunningProxy(folder,wanted){
+async function dedicatedChromeRunning(folder,wanted){
   const script=String.raw`$dir=[regex]::Escape($env:ABYSS_MANUAL_PROFILE_DIR)
 $match='(?i)(?:^|\s)"?--user-data-dir="?'+$dir+'"?(?:\s|$)'
 foreach($p in (Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" -ErrorAction Stop)){
   if($p.CommandLine -match $match -and $p.CommandLine -notmatch '--type='){
     $proxy=''; if($p.CommandLine -match '(?i)--proxy-server="?([^"\s]+)'){$proxy=$Matches[1]}
     if($proxy -cne $env:ABYSS_MANUAL_PROXY){Write-Output 'different';break}
+    Write-Output 'running';break
   }
 }`;
   const {stdout}=await exec('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],
     {windowsHide:true,timeout:12000,env:{...process.env,ABYSS_MANUAL_PROFILE_DIR:folder,ABYSS_MANUAL_PROXY:wanted}});
   if(stdout.trim()==='different')throw Error('Đóng cửa sổ Chrome riêng của kênh rồi mở lại từ app để dùng proxy vừa lưu.');
+  return stdout.trim()==='running';
+}
+export async function prepareDedicatedChrome(channel,wanted=''){
+  if(typeof channel!=='string' || !/^[\w-]+$/.test(channel))throw Error('Mã kênh không hợp lệ.');
+  const relative=path.join('AbyssStudio','ChannelChrome',channel);
+  const folder=path.join(process.env.LOCALAPPDATA,relative);
+  if(await dedicatedChromeRunning(folder,wanted))return folder;
+  fs.mkdirSync(folder,{recursive:true});
+  if(path.relative(fs.realpathSync(process.env.LOCALAPPDATA),fs.realpathSync(folder))!==relative)
+    throw Error('Hồ sơ Chrome riêng phải nằm trong thư mục của Abyss.');
+  // Background apps read this browser-wide preference from the dedicated user-data directory.
+  const file=path.join(folder,'Local State');
+  if(fs.lstatSync(file,{throwIfNoEntry:false})?.isSymbolicLink())throw Error('Local State phải thuộc hồ sơ Chrome riêng.');
+  let state={};
+  try{state=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));}
+  catch(error){
+    if(error instanceof SyntaxError)throw Error('Chrome riêng có tệp Local State không hợp lệ.');
+    if(error.code!=='ENOENT')throw error;
+  }
+  const isObject=value=>value!==null && typeof value==='object' && !Array.isArray(value);
+  if(!isObject(state) || (state.background_mode!==undefined && !isObject(state.background_mode)))
+    throw Error('Cấu trúc Local State của Chrome riêng không hợp lệ.');
+  if(state.background_mode?.enabled!==false){
+    state.background_mode={...state.background_mode,enabled:false};
+    const tmp=file+'.'+randomUUID()+'.tmp';
+    try{
+      fs.writeFileSync(tmp,JSON.stringify(state),{flag:'wx'});
+      fs.renameSync(tmp,file);
+    }finally{fs.rmSync(tmp,{force:true});}
+  }
+  return folder;
 }
 function studioUrl(id){
   if(!id)return 'https://studio.youtube.com/';
@@ -183,7 +215,7 @@ export async function openChrome(input,port){
   opening.add(channel.id);
   let created=null;
   try{
-    const exe=chromeExecutable(),folder=path.join(process.env.LOCALAPPDATA,'AbyssStudio','ChannelChrome',channel.id);
+    const exe=chromeExecutable();
     let effective=settings.proxy;
     if(settings.hasProxyAuth){
       const record=saved(channel);
@@ -204,8 +236,8 @@ export async function openChrome(input,port){
       const query=new URLSearchParams({channel:channel.id,youtube:channel.yt || '',profile:profile.key,binding:settings.revision,network:profile.revision});
       url='http://127.0.0.1:'+port+'/chrome-studio?'+query;
     }
+    const folder=settings.mode==='dedicated'?await prepareDedicatedChrome(channel.id,effective):null;
     const args=chromeArgs(settings,profiles,folder,url,effective);
-    if(settings.mode==='dedicated')await verifyRunningProxy(folder,effective);
     if(input.target==='google'){
       const state=await youtubeAction('authorize',{channel:channel.yt,expected:channel.yt});
       args[args.length-1]=state.authorization.url;

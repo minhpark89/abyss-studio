@@ -1,8 +1,13 @@
 import fs from 'node:fs';import path from 'node:path';import {execFile} from 'node:child_process';import {promisify} from 'node:util';
-import {root,ffmpeg} from './config.js';
+import {hardwareFile,ffmpeg} from './config.js';
 const exec=promisify(execFile);
-export const hardware=JSON.parse(fs.readFileSync(path.join(root,'production/hardware-acceleration.json'),'utf8'));
+export const hardware=JSON.parse(fs.readFileSync(hardwareFile,'utf8'));
 export function encoderArgs(quality=hardware.quality){return ['-c:v','h264_nvenc','-gpu',String(hardware.gpu_index),'-preset',hardware.preset,'-tune','hq','-rc','vbr','-cq',String(quality),'-b:v','0','-profile:v','high','-pix_fmt','yuv420p'];}
+/* Wave-2 Opt-In Quality & Review Proxy Helpers (additive — existing encoderArgs untouched). */
+export function nvencQualityArgs(quality=hardware.quality){return [...encoderArgs(quality),'-multipass','fullres','-rc-lookahead','32','-spatial-aq','1','-temporal-aq','1'];}
+export function reviewProxyArgs(quality=24){return ['-c:v','h264_nvenc','-gpu',String(hardware.gpu_index),'-preset','p4','-rc','vbr','-cq',String(quality),'-b:v','0','-g','30','-keyint_min','30','-pix_fmt','yuv420p','-movflags','+faststart'];}
+export function cudaDecodeArgs(){return ['-hwaccel','cuda','-hwaccel_output_format','cuda'];}
+export function cudaScaleFilter(width=1920,height=1080){return `scale_cuda=${width}:${height}:format=nv12`;}
 export function filterThreadArgs(){return ['-threads',String(hardware.cpu_threads),'-filter_threads',String(hardware.cpu_threads),'-filter_complex_threads',String(hardware.cpu_threads)];}
 export function browserOptions(chromium){return {headless:true,executablePath:chromium.executablePath(),args:hardware.browser_args};}
 export async function browserEvidence(browser){

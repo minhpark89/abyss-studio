@@ -53,9 +53,10 @@ body:has(#panel-channels:not([hidden])) #runtime-monitor{display:none}
 }
 #episode-review[open] { display: flex; flex-direction: column; }
 body:has(#episode-review[open]) { overflow: hidden; }
-.review-toolbar { flex: none; padding: 4px clamp(12px, 4vw, 52px); border-bottom: 1px solid #365058; }
-#return-to-board { min-height: 44px; }
-#return-to-board:focus-visible { outline: 2px solid #f5bd65; outline-offset: 1px; }
+.review-toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px clamp(12px, 4vw, 52px); border-bottom: 1px solid #365058; }
+.review-toolbar a { min-height: 44px; }
+.review-toolbar [hidden] { display: none; }
+.review-toolbar a:focus-visible { outline: 2px solid #f5bd65; outline-offset: 1px; }
 #episode-review iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0; }
 
 @media(max-width:720px){.ch-review:has(#board-posting-link:not([hidden])){flex-wrap:wrap}.ch-review:has(#board-posting-link:not([hidden])) span:nth-child(2){flex-basis:65%}}
