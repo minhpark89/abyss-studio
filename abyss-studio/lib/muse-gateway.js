@@ -3,10 +3,32 @@ import {accountView} from './muse-accounts.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {spawn} from 'node:child_process';
 import {data,root} from './config.js';
 const base='http://127.0.0.1:18610';
 let session='',sessionAt=0;
 let verifiedClip='',verifiedSignature='';
+let autoWakePromise=null,lastAutoWakeAt=0;
+async function ensureGatewayOnline(){
+ if(process.env.ABYSS_DISABLE_AUTO_MUSE==='1'||process.env.NODE_TEST_CONTEXT)return false;
+ if(autoWakePromise)return autoWakePromise;
+ if(Date.now()-lastAutoWakeAt<25000)return false;
+ const script=path.join(root,'scripts','muse-gateway.mjs');
+ if(!fs.existsSync(script))return false;
+ lastAutoWakeAt=Date.now();
+ autoWakePromise=(async()=>{
+  try{
+   const child=spawn(process.execPath,[script],{cwd:root,env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},windowsHide:true,detached:true,stdio:'ignore'});
+   child.on('error',()=>{});child.unref();
+   for(let i=0;i<30;i++){
+    await new Promise(r=>setTimeout(r,400));
+    try{const r=await fetch(base+'/healthz',{signal:AbortSignal.timeout(1000)});if(r.ok)return true;}catch{}
+   }
+  }catch{}
+  return false;
+ })().finally(()=>{autoWakePromise=null;});
+ return autoWakePromise;
+}
 function preflight(){
  const attempts=['v2','v1'].map(v=>path.join(root,'production/backend-preflight/api-20261116-'+v));
  const dir=attempts.find(p=>fs.existsSync(path.join(p,'receipt.json')))||attempts[1];
@@ -42,7 +64,14 @@ async function adminSession(){
 export async function gatewayStatus(){
  const start=performance.now();
  try{
-  const health=await (await request('/healthz')).json();
+  let health;
+  try{
+   health=await (await request('/healthz')).json();
+  }catch{
+   const woke=await ensureGatewayOnline();
+   if(!woke)throw Error('Muse Gateway chưa chạy (đang tự khởi động, tải lại sau vài giây).');
+   health=await (await request('/healthz')).json();
+  }
   const config=credentials();const [models,overview]=await Promise.all([
    request('/v1/models',{headers:{Authorization:'Bearer '+config.api_key}}).then(r=>r.json()),
    adminSession().then(cookie=>request('/admin/status',{headers:{Cookie:cookie}})).then(r=>r.json())

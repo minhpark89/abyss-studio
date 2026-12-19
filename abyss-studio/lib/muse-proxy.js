@@ -172,8 +172,8 @@ async function startLocalGateway(){
   if(!fs.existsSync(script))return false;
   const child=spawn(process.execPath,[script],{cwd:root,env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},windowsHide:true,detached:true,stdio:'ignore'});
   child.unref();
-  for(let i=0;i<25;i++){
-    await new Promise(r=>setTimeout(r,250));
+  for(let i=0;i<40;i++){
+    await new Promise(r=>setTimeout(r,400));
     try{
       const r=await fetch('http://127.0.0.1:18610/healthz',{signal:AbortSignal.timeout(1000)});
       if(r.ok)return true;

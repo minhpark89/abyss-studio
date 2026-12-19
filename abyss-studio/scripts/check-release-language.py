@@ -281,7 +281,7 @@ def growth_review(directory, movie, info):
     if not EPISODE_CODE_RE.fullmatch(parts[0]):
         return None
     if (
-        (parts[0].startswith("D") and int(parts[0][1:]) < 12)
+        (re.fullmatch(r"D\d+", parts[0]) and int(parts[0][1:]) < 12)
         or (parts[0].startswith("WC") and int(parts[0][2:]) < 10)
         or re.search(r"opening|preview|preflight|sample|short|proof|anchor", movie.stem, re.I)
     ):

@@ -192,6 +192,11 @@ def fallback_word_timestamps(words: list[str], duration_s: float, active_start: 
 def select_kokoro_python() -> tuple[str, str | None, bool]:
     """Pick CUDA-enabled Python + voice-venv site-packages when available, else graceful CPU fallback."""
     force_cpu = os.environ.get("ABYSS_VOICE_DEVICE", "").strip().lower() == "cpu"
+    override = os.environ.get("ABYSS_VOICE_GPU_PYTHON")
+    if override and not force_cpu:
+        if not Path(override).is_file():
+            raise FileNotFoundError(override)
+        return override, str(VOICE_VENV_SITE), True
     if not force_cpu and RB_GPU_PY.is_file() and VOICE_VENV_SITE.is_dir():
         return str(RB_GPU_PY), str(VOICE_VENV_SITE), True
     if VOICE_VENV_PY.is_file():
@@ -612,9 +617,9 @@ def render_blueprint(blueprint_path: Path, out_dir: Path, adapter: str = "auto")
     beats = bp.get("beats") or []
     channel = str(bp.get("channel") or "abyss-fieldnotes")
     language = str(bp.get("language") or "en-US")
-    avail = probe_adapters()
     chosen = adapter
     if chosen == "auto":
+        avail = probe_adapters()
         lang = language.lower()
         if lang.startswith("vi"):
             chosen = "vieneu_tts" if avail["vieneu_tts"]["ready"] else ("f5_tts_vi" if avail["f5_tts_vi"]["ready"] else "kokoro_blend")

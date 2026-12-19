@@ -1,17 +1,18 @@
-# Drama & Action Lab (`drama-action`) · Quy chuẩn Dựng & Âm thanh (`drama-25d-canvas`)
+# Drama & Action Lab (`drama-action`) · Quy chuẩn Dựng & Âm thanh (`drama-25d-canvas` v2.2 Illustrated 2.5D)
 
-## 1. Hình ảnh Hybrid Neo-Noir 2.5D & Direct RGBA-to-NVENC (`1080p24` / `4K24`)
-- **Engine bắt buộc:** `engine-drama/run_episode.py` (`engine: drama-25d-canvas`). Độ phân giải Long-Form `1920×1080` (hoặc `3840×2160`) @ `24 fps`; Companion Shorts `1080×1920` @ `24 fps`.
-- **Mã hóa GPU không trung gian:** Đẩy trực tiếp buffer RGBA từ worker `@napi-rs/canvas` vào `abyss-studio/tools/ffmpeg-nvenc/ffmpeg.exe` (`h264_nvenc -preset p5 -rc vbr -cq 19`, `yuv420p`, `+faststart`, `0` JPEG trung gian), chia cảnh theo **Scene-DAG chunk cache** (mỗi beat hash độc lập để sửa lẻ không render lại toàn tập).
-- **8 Nguyên thủy 2.5D Neo-Noir (`engine-drama/lib/plates.mjs`):**
-  1. `noir_panel_25d` — Cảnh cảng/phố đêm Sin-City chiaroscuro + mưa chéo + đèn pha quét + nhân vật viền sáng trắng + điểm nhấn đỏ `#FF1A1A`.
-  2. `tactical_blueprint` — Sơ đồ mặt bằng kiến trúc/bến cảng `#070B12` + vòng khóa phục kích đỏ + đường thoát lam/vàng.
-  3. `dossier_evidence_board` — Bảng hồ sơ chứng cứ đỏ + ảnh nghi phạm + dây chỉ đỏ nối manh mối.
-  4. `cctv_bodycam_feed` — Khung camera giám sát/bodycam lam lạnh + quét scanline + khung khóa mục tiêu đỏ (0 chữ `AI`).
-  5. `split_confrontation` — Màn chia đôi đối đầu 2 nhân vật / 2 mốc giờ bằng đường cắt đỏ sắc.
-  6. `countdown_breach_hud` — Bảng đếm ngược sinh tồn + Ma trận 3 lựa chọn (Act 5) có highlight lựa chọn sống sót.
-  7. `video_plate` — Tối đa **`<= 6` cảnh Hero Muse** (`muse_takes[]`, streaming FFmpeg RGBA). Tự động hạ cánh mượt về 2.5D (`fallback_visual_type`) khi Muse offline hoặc chạm quota.
-  8. `end_screen_bridge` — Nửa trái tóm móc câu sang tập kế tiếp, **nửa phải (`x=960..1919`) thuần tối `#050608`** dành trọn cho thẻ End-Screen YouTube.
+## 1. Hình ảnh Illustrated Neo-Noir 2.5D, GPU `Depth-Anything-V2-Small` & Direct RGBA-to-NVENC (`1080p24` / `4K24`)
+- **Engine bắt buộc:** `engine-drama/run_episode.py` (`engine: drama-25d-canvas` v2.2.0) + `engine-drama/illustrate_beats.py`. Độ phân giải Long-Form `1920×1080` (hoặc `3840×2160`) @ `24 fps`; Companion Shorts `1080×1920` @ `24 fps`.
+- **Tranh Minh Họa Khớp Beat + Parallax 3 Lớp Thật + `word_triggers`:** Mọi nguồn `ILLUSTRATED_ORIGINAL` (`1280×720` Sin-City / Bedtime Stories ink chiaroscuro, zero text) tự động đi qua `media_fetch.py --depth auto` để sinh bản đồ độ sâu GPU thật bằng **`depth-anything/Depth-Anything-V2-Small-hf`** (`media/depth/*_depth.png`). Khi dựng, `render_canvas.mjs` tách lớp tiền cảnh có lông mềm (alpha-feathered foreground layer) tạo parallax 3 lớp thật, đồng bộ với **`visual_params.word_triggers[]`** khóa theo mốc mili-giây của từng từ nói Kokoro (`punch_in`, `red_flash`, `callout_arrow`, `target_lock`, `reveal_verdict`, `string_snap`). Khi `meta.illustrated_strict: true`, Gate 8 ép cứng `illustrated_coverage_pct >= 85%` (mục tiêu `100%`).
+- **Mã hóa GPU không trung gian:** Đẩy trực tiếp buffer RGBA từ worker `@napi-rs/canvas` vào `abyss-studio/tools/ffmpeg-nvenc/ffmpeg.exe` (`h264_nvenc -preset p5 -rc vbr -cq 19`, `yuv420p`, `+faststart`, `0` JPEG trung gian), chia cảnh theo **Scene-DAG chunk cache** (mỗi beat hash độc lập gồm cả mọi ref phụ để sửa lẻ không render lại toàn tập).
+- **8 Nguyên thủy Illustrated 2.5D Neo-Noir (`engine-drama/lib/plates.mjs`):**
+  1. `noir_panel_25d` — Tranh minh họa Sin-City chiaroscuro parallax 3 lớp `Depth-Anything-V2-Small` + mưa chéo + đèn pha quét + `word_triggers` zoom/flash/arrow.
+  2. `tactical_blueprint` — Sơ đồ mặt bằng kiến trúc/bến cảng `#070B12` + vòng khóa phục kích đỏ + **cửa sổ minh họa 2.5D PiP (`inset_asset_ref` + `inset_caption`)** nối đường đứt đỏ trực tiếp tới vị trí nhân vật.
+  3. `dossier_evidence_board` — Nền tranh chụp cận bàn chứng cứ Neo-Noir parallax 2.5D kết hợp thẻ Exhibit A/B/C + dây chỉ đỏ căng theo `word_triggers`.
+  4. `cctv_bodycam_feed` — Tranh CCTV góc cao toàn khung nhuộm IR-cyan + quét scanline + khung khóa mục tiêu đỏ (`target_box`) giật khớp lời thoại (0 chữ `AI`).
+  5. `split_confrontation` — Màn chia đôi đối đầu 2 chân dung minh họa (`left_asset_ref` vs `right_asset_ref`) hướng mắt vào nhau, nhuộm viền lam/đỏ sắc bén qua đường cắt đỏ.
+  6. `countdown_breach_hud` — Bảng đếm ngược sinh tồn + Ma trận 3 lựa chọn (Act 5) nhúng trực tiếp tranh từng phương án (`options[].asset_ref`) + highlight lựa chọn sống sót theo `reveal_verdict`.
+  7. `video_plate` — Tối đa **`<= 6` cảnh Hero Muse** (`muse_takes[]`, streaming FFmpeg RGBA). Tự động hạ cánh mượt về tranh 2.5D (`fallback_asset_ref` + `fallback_visual_type`) khi Muse offline hoặc chạm quota.
+  8. `end_screen_bridge` — Poster tranh minh họa tập kế tiếp (`teaser_asset_ref`) ở nửa trái (`x=76..806`) + mũi tên đỏ bên dưới dòng phụ đề, **nửa phải (`x=960..1919`) thuần tối `#050608`** dành trọn cho thẻ End-Screen YouTube.
 - **Bảng màu & An toàn khung hình:**
   - Khóa Neo-Noir: `#050608` (Void) · `#11151C` (Slate) · `#070B12` (Blueprint) · `#FF1A1A` (Crimson) · `#F59E0B` (Sodium Amber) · `#38BDF8` (CCTV Cyan) · `#F2F4F8` (White) · `#EDE6D6` (Dossier Paper). **Cấm 100% màu 3D nhựa** và **cấm full-bleed lọt viền** (`x=-300..2220`, `y=1080..1300`).
   - **Cấm tuyệt đối chữ `"AI RECONSTRUCTION"`, `"AI"`, `"Muse"`, hay mã tập `DA01`** trên mọi khung hình. Chỉ dùng thẻ địa điểm/thời gian `DRAMA & ACTION LAB` (`4–6s` hold) góc trên trái.

@@ -43,7 +43,7 @@ async function ensureServices(){
  // The gateway reads local credentials itself. Nothing secret is passed on a command line.
  if(!api)background('scripts/muse-gateway.mjs','desktop-gateway.log');
  if(!studio)background('native-server.js','desktop-server.log');
- const [studioReady,apiReady]=await Promise.all([studio||waitFor(studioURL),api||waitFor(apiURL)]);
+ const [studioReady,apiReady]=await Promise.all([studio||waitFor(studioURL,35),api||waitFor(apiURL,45)]);
  const profileProxy=port===4320?await ensureProfileProxyService():await profileManagerReady(port);
  return {studio:studioReady,api:apiReady,profileProxy,mode:'background-api',browser_launches:0};
 }
