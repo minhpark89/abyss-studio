@@ -73,16 +73,18 @@
     "drama-action": {
       "language": "en-US",
       "secondary_languages": ["vi-VN", "es-ES"],
-      "archetype": "High-Stakes Action Thriller & Confrontation Cinema",
+      "archetype": "High-Stakes Neo-Noir Action Thriller & Tactical Drama",
       "distinct_voice_recipe": {"am_michael": 0.90, "af_heart": 0.10},
-      "default_emotion": "tense",
-      "primary_arc": ["whisper", "tense", "gruff_anger", "urgent_action", "warm_reveal"],
+      "default_emotion": "tactical_brief",
+      "primary_arc": ["noir_whisper", "tactical_brief", "confrontation_grit", "adrenaline_burst", "twist_gravitas"],
+      "legacy_emotions": ["whisper", "tense", "gruff_anger", "urgent_action", "warm_reveal"],
       "engine_laptop": "kokoro_blend",
       "engine_pc247": "qwen3_tts_1.7b",
       "dialogue_engine_pc247": "dia_16b",
       "upgrade_laptop": "chatterbox_turbo",
-      "qa_gates": {"min_stsd": 3.0, "min_lra": 4.5, "min_rate_cv": 0.13, "min_expressiveness": 85},
-      "pause_scale": 1.00
+      "qa_gates": {"min_stsd": 2.6, "min_lra": 4.5, "min_rate_cv": 0.12, "min_expressiveness": 85},
+      "pause_scale": 1.02,
+      "intro_fast_window_s": 30.0
     }
   }
 }

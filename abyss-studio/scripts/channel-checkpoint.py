@@ -14,6 +14,80 @@ from published_media import archived_files
 STUDIO = Path(os.environ["ABYSS_DATA_DIR"]).resolve() if os.environ.get("ABYSS_DATA_DIR") else Path(__file__).resolve().parents[1]
 CHANNELS = STUDIO / "production/channels"
 
+URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+MOJIBAKE_PATTERNS = (
+    ("replacement_char", re.compile(r"\ufffd")),
+    ("midword_question", re.compile(r"[A-Za-zÀ-ỹ]\?[A-Za-zÀ-ỹ]")),
+    ("leading_question_word", re.compile(r"(?<![A-Za-z0-9/=&])\?[A-Za-zÀ-ỹ]{2,}")),
+    ("double_question_word", re.compile(r"[A-Za-zÀ-ỹ]\?{2,}|\?{2,}[A-Za-zÀ-ỹ]")),
+    ("consonant_stub_question", re.compile(r"(?<!\w)(?:[bcdfghjklmnpqrstvwxzđ]|ch|gh|kh|ng|nh|ph|qu|th|tr)\?(?=\s+[a-zà-ỹ])", re.IGNORECASE)),
+    ("latin1_utf8_mojibake", re.compile(r"(?:Ã[\x80-\xbf]|á»|áº|Ä‘|Æ°|Æ¡|â€”|â€“|â€œ|â€|â€˜|â€™)")),
+)
+
+
+def find_mojibake_in_text(text: str) -> list[str]:
+    """Detect corrupted '?' or UTF-8-as-ANSI mojibake inside Vietnamese/UTF-8 text while allowing valid URLs & questions."""
+    if not text:
+        return []
+    cleaned = URL_RE.sub(" ", text)
+    hits = []
+    for kind, pat in MOJIBAKE_PATTERNS:
+        m = pat.search(cleaned)
+        if m:
+            start = max(0, m.start() - 12)
+            end = min(len(cleaned), m.end() + 12)
+            snippet = cleaned[start:end].replace("\n", " ").strip()
+            hits.append(f"{kind}:{snippet!r}")
+    return hits
+
+
+def validate_utf8_record(record: dict) -> list[str]:
+    """Reject checkpoint JSON containing ANSI-corrupted '?' or UTF-8 mojibake in active fields before saving.
+    Returns any non-fatal warnings for legacy archived episode link labels."""
+    issues = []
+    warnings = []
+    current_ep = str(record.get("episode") or "")
+
+    def walk(obj, path_str: str) -> None:
+        if isinstance(obj, str):
+            for hit in find_mojibake_in_text(obj):
+                issues.append(f"{path_str} ({hit})")
+        elif isinstance(obj, dict):
+            for k, v in obj.items():
+                if path_str == "links":
+                    key_hits = find_mojibake_in_text(str(k))
+                    if key_hits:
+                        is_current = bool(current_ep and current_ep in str(k))
+                        target = issues if is_current else warnings
+                        for hit in key_hits:
+                            target.append(f"links.{k!r} ({hit})")
+                    walk(v, f"links.{k}")
+                else:
+                    for hit in find_mojibake_in_text(str(k)):
+                        issues.append(f"{path_str}.<key> ({hit})")
+                    walk(v, f"{path_str}.{k}" if path_str else str(k))
+        elif isinstance(obj, list):
+            for idx, item in enumerate(obj):
+                walk(item, f"{path_str}[{idx}]")
+
+    walk(record, "")
+    if issues:
+        sample = "; ".join(issues[:4])
+        raise ValueError(
+            f"Phát hiện lỗi mã hóa UTF-8 / mojibake ('?' hỏng dấu tiếng Việt) trong checkpoint.json — "
+            f"từ chối lưu để tránh hỏng dữ liệu: {sample}"
+        )
+    return warnings
+
+
+def refresh_channel_memory(channel_slug: str) -> dict | None:
+    """Auto-consolidate MEMORY.md via autodream_memory.consolidate() on checkpoint save."""
+    scripts_dir = str(Path(__file__).resolve().parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import autodream_memory
+    return autodream_memory.consolidate(STUDIO, channel_slug)
+
 
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
@@ -235,6 +309,9 @@ def main():
         raise ValueError(f"Phiên này thuộc kênh {assigned}. Mở terminal riêng cho {folder.name}.")
     content = source.read_bytes()
     record = json.loads(content.decode("utf-8-sig"))
+    utf8_warnings = validate_utf8_record(record)
+    for w in utf8_warnings[:3]:
+        print(f"[utf8-guard] Cảnh báo link lịch sử cũ có ký tự hỏng: {w}", file=sys.stderr)
     page = render(folder, record).encode("utf-8")
     document = folder / "CHECKPOINT.md"
     snapshot = snapshot_path(folder, record, content)
@@ -252,10 +329,17 @@ def main():
         if not document.exists() or document.read_bytes() != page:
             write_atomic(document, page)
         update_posting_shelf(folder, record)
-        print(f"{record['name']} · {document.relative_to(STUDIO)} · history/{snapshot.name}")
+        mem = refresh_channel_memory(folder.name)
+        mem_note = f" · MEMORY.md ({mem['lines']} dòng)" if mem else ""
+        print(f"{record['name']} · {document.relative_to(STUDIO)} · history/{snapshot.name}{mem_note}")
         return
     if not document.is_file() or document.read_bytes() != page or not snapshot.is_file() or snapshot.read_bytes() != content:
         raise ValueError(f"Bản đọc hoặc lịch sử chưa khớp dữ liệu hiện hành. Chạy save cho {folder.name}.")
+    mem_path = folder / "MEMORY.md"
+    if mem_path.is_file():
+        mem_hits = find_mojibake_in_text(mem_path.read_text(encoding="utf-8-sig"))
+        if mem_hits:
+            raise ValueError(f"MEMORY.md chứa lỗi mã hóa UTF-8 / mojibake ({mem_hits[0]}). Chạy save cho {folder.name} để tạo lại.")
     archived = archived_files(folder)
     for label, path in resources(folder, record).items():
         if not path.is_file() and path.relative_to(STUDIO).as_posix() not in archived:

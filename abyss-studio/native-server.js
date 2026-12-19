@@ -8,8 +8,11 @@ import {dailyReport, youtubeAction, youtubeStatus} from './lib/youtube-dashboard
 import {renderFile} from './lib/render-file.js';
 import {pathToFileURL} from 'node:url';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {root,dataRoot,data,production,outputs,role} from './lib/config.js';
+import {atomicWriteJSON} from './lib/atomic-fs.js';
 import {authorizeFleetRequest,isAllowedHost,isLoopbackHost,verifyBearerToken,verifyRawToken,verifySessionCookie,buildSessionSetCookieHeader,buildPairingUrl,getOrCreateFleetToken} from './lib/fleet-auth.js';
 import {studioBus} from './lib/event-bus.js';
 import {createFleetHub} from './lib/fleet-hub.js';
@@ -39,6 +42,7 @@ import {gatewayStatus} from './lib/muse-gateway.js';
 import {museJobs,proxyMedia} from './lib/muse-api-jobs.js';
 import {apiJSON} from './lib/muse-api-client.js';
 import {addMuseAccount,manageMuseAccount,setVideoRouting} from './lib/muse-accounts.js';
+import {getMuseProxyStatus,saveMuseProxy,testMuseProxy} from './lib/muse-proxy.js';
 import {channelBoard} from './lib/channel-board.js';
 import {fieldnotes, recordMetrics, updateFeed} from './lib/fieldnotes.js';
 import {productionIndex} from './lib/production-index.js';
@@ -86,6 +90,224 @@ const symphonyDaemon=createSymphonyDaemon({fleetHub});
 const nicheRadar=createNicheRadar({fleetHub});
 const channelAutopilot=createChannelAutopilot({radar:nicheRadar,fleetHub,symphonyDaemon});
 const execFileAsync=promisify(execFile);
+const VOICE_QA_EXTS=['.wav','.mp4','.m4a','.mp3','.flac','.ogg','.mkv','.mov'];
+function resolveWorkspaceSafePath(rawInput,{allowedExts=null,expectDir=false,allowRootFallback=true}={}){
+ let decoded;
+ try{decoded=decodeURIComponent(String(rawInput||'')).trim();}catch{throw Object.assign(new Error('Đường dẫn mã hóa không hợp lệ.'),{status:400});}
+ if(!decoded||/[\0\r\n]/.test(decoded))throw Object.assign(new Error('Thiếu đường dẫn hoặc chứa ký tự điều khiển.'),{status:400});
+ const normalized=decoded.replace(/\\/g,'/');
+ if(normalized.includes('..')||/^[a-zA-Z]:/.test(normalized)||normalized.startsWith('//')){
+  throw Object.assign(new Error('Đường dẫn bị từ chối: chỉ cho phép đường dẫn tương đối trong workspace.'),{status:403});
+ }
+ const rel=normalized.replace(/^\/+/,'');
+ if(!rel||!/^[a-zA-Z0-9_./ -]+$/.test(rel)){
+  throw Object.assign(new Error('Đường dẫn chứa ký tự không hợp lệ.'),{status:403});
+ }
+ const bases=allowRootFallback&&path.resolve(root).toLowerCase()!==path.resolve(dataRoot).toLowerCase()
+  ?[path.resolve(dataRoot),path.resolve(root)]
+  :[path.resolve(dataRoot)];
+ let chosenAbs=null,chosenBase=null;
+ for(const base of bases){
+  const candidate=path.resolve(base,rel);
+  const baseLow=base.toLowerCase(),candLow=candidate.toLowerCase();
+  if(candLow!==baseLow&&!candLow.startsWith(baseLow+path.sep)){
+   throw Object.assign(new Error('Đường dẫn vượt ngoài phạm vi workspace.'),{status:403});
+  }
+  if(fs.existsSync(candidate)){
+   const realBase=fs.realpathSync(base).toLowerCase();
+   const realCand=fs.realpathSync(candidate).toLowerCase();
+   if(realCand!==realBase&&!realCand.startsWith(realBase+path.sep)){
+    throw Object.assign(new Error('Đường dẫn thực tế vượt ngoài phạm vi workspace.'),{status:403});
+   }
+   chosenAbs=candidate;chosenBase=base;break;
+  }
+ }
+ if(!chosenAbs)throw Object.assign(new Error('Không tìm thấy tệp hoặc thư mục trong workspace.'),{status:404});
+ const stat=fs.statSync(chosenAbs);
+ if(expectDir){
+  if(!stat.isDirectory())throw Object.assign(new Error('Đường dẫn yêu cầu phải là thư mục.'),{status:400});
+ }else{
+  if(!stat.isFile())throw Object.assign(new Error('Đường dẫn yêu cầu phải là tệp.'),{status:400});
+  if(allowedExts&&!allowedExts.includes(path.extname(chosenAbs).toLowerCase())){
+   throw Object.assign(new Error('Định dạng tệp không được hỗ trợ.'),{status:403});
+  }
+ }
+ return {rel:path.relative(chosenBase,chosenAbs).replace(/\\/g,'/'),abs:chosenAbs,stat};
+}
+function readJsonSafe(fp){
+ try{return JSON.parse(fs.readFileSync(fp,'utf8').replace(/^\uFEFF/,''));}catch{return null;}
+}
+function autoDetectCoversDir(baseDir){
+ for(const cand of [path.join(baseDir,'covers'),path.join(baseDir,'delivery','covers'),path.join(baseDir,'delivery'),baseDir]){
+  if(!fs.existsSync(cand))continue;
+  try{
+   const hasJpg=fs.readdirSync(cand).some(n=>/\.(?:jpg|jpeg)$/i.test(n)&&!/^(?:encoded|joins|final-cues)/i.test(n));
+   if(hasJpg)return cand;
+  }catch{}
+ }
+ return null;
+}
+function findEpisodePackagingFiles(channel,episode){
+ const epDirs=[];
+ const epRoot=path.join(production,'episodes',episode);
+ if(fs.existsSync(epRoot)&&fs.statSync(epRoot).isDirectory()){
+  epDirs.push(epRoot);
+  try{
+   const subs=fs.readdirSync(epRoot,{withFileTypes:true})
+    .filter(d=>d.isDirectory())
+    .map(d=>({dir:path.join(epRoot,d.name),mtime:fs.statSync(path.join(epRoot,d.name)).mtimeMs}))
+    .sort((a,b)=>b.mtime-a.mtime);
+   for(const s of subs)epDirs.push(s.dir);
+  }catch{}
+ }
+ const labRoot=path.join(production,'visual-lab','af-engine-test');
+ for(const name of [episode,episode.toLowerCase(),`verified-${episode.toLowerCase()}`]){
+  const d=path.join(labRoot,name);
+  if(fs.existsSync(d)&&fs.statSync(d).isDirectory())epDirs.push(d);
+ }
+ const exDir=path.join(root,'production','channels',channel,'engine-fieldnotes','examples',episode.toLowerCase());
+ if(fs.existsSync(exDir)&&fs.statSync(exDir).isDirectory())epDirs.push(exDir);
+ let reportAbs=null,episodeAbs=null;
+ for(const d of epDirs){
+  if(!reportAbs){
+   for(const rel of ['qa/packaging-gate0.json','delivery/packaging-gate0.json','packaging-gate0.json']){
+    const fp=path.join(d,rel);
+    if(fs.existsSync(fp)&&fs.statSync(fp).isFile()){reportAbs=fp;break;}
+   }
+  }
+  if(!episodeAbs){
+   const epFile=path.join(d,'episode.json');
+   if(fs.existsSync(epFile)&&fs.statSync(epFile).isFile())episodeAbs=epFile;
+  }
+ }
+ const toRel=abs=>abs?path.relative(abs.toLowerCase().startsWith(path.resolve(dataRoot).toLowerCase()+path.sep)?dataRoot:root,abs).replace(/\\/g,'/'):null;
+ return {
+  reportAbs,
+  reportRel:toRel(reportAbs),
+  episodeAbs,
+  episodeRel:toRel(episodeAbs),
+  coversDirAbs:episodeAbs?autoDetectCoversDir(path.dirname(episodeAbs)):null,
+ };
+}
+async function runPackagingLabCli(channel,episodeAbs,coversDirAbs){
+ const chScript=path.join(root,'production','channels',channel,'engine-fieldnotes','packaging_lab.py');
+ const fallbackScript=path.join(root,'production','channels','abyss-fieldnotes','engine-fieldnotes','packaging_lab.py');
+ const scriptPath=fs.existsSync(chScript)?chScript:(fs.existsSync(fallbackScript)?fallbackScript:null);
+ if(!scriptPath)throw Object.assign(new Error('Chưa cài đặt engine-fieldnotes/packaging_lab.py.'),{status:503});
+ const tmpDir=fs.mkdtempSync(path.join(os.tmpdir(),'abyss-pkg-audit-'));
+ const outFile=path.join(tmpDir,'packaging-gate0.json');
+ const args=['-X','utf8',scriptPath,episodeAbs];
+ if(coversDirAbs)args.push('--covers-dir',coversDirAbs);
+ args.push('--out',outFile);
+ try{
+  let stdout='';
+  try{
+   ({stdout}=await execFileAsync('python',args,{windowsHide:true,timeout:60000,maxBuffer:16*1024*1024}));
+  }catch(err){
+   if(fs.existsSync(outFile)){
+    const parsed=readJsonSafe(outFile);
+    if(parsed)return parsed;
+   }
+   try{return JSON.parse(String(err.stdout||'').trim());}catch{}
+   throw Object.assign(new Error(`packaging_lab.py thất bại: ${String(err.stderr||err.message).trim().slice(0,400)}`),{status:500});
+  }
+  if(fs.existsSync(outFile)){
+   const parsed=readJsonSafe(outFile);
+   if(parsed)return parsed;
+  }
+  return JSON.parse(String(stdout||'{}').trim());
+ }finally{
+  try{fs.rmSync(tmpDir,{recursive:true,force:true});}catch{}
+ }
+}
+async function handlePackagingAudit(input){
+ const channel=String(input.channel||'abyss-fieldnotes').trim();
+ if(!/^[a-z0-9-]+$/.test(channel))throw Object.assign(new Error('Mã kênh không hợp lệ.'),{status:400});
+ const refresh=input.refresh===true||input.refresh==='1'||input.refresh==='true';
+ const rawCovers=input.covers_dir?String(input.covers_dir).trim():'';
+ const coversResolved=rawCovers?resolveWorkspaceSafePath(rawCovers,{expectDir:true}):null;
+ if(input.path){
+  const resolved=resolveWorkspaceSafePath(input.path,{allowedExts:['.json']});
+  const isManifest=path.basename(resolved.abs).toLowerCase()==='episode.json';
+  if(!isManifest&&!refresh){
+   const cached=readJsonSafe(resolved.abs);
+   if(!cached)throw Object.assign(new Error('Tệp JSON báo cáo packaging không hợp lệ.'),{status:400});
+   return {ok:true,source:'cached',channel,path:resolved.rel,...cached};
+  }
+  const epAbs=isManifest?resolved.abs:(() => {
+   for(const cand of [path.join(path.dirname(resolved.abs),'episode.json'),path.join(path.dirname(path.dirname(resolved.abs)),'episode.json')]){
+    if(fs.existsSync(cand)&&fs.statSync(cand).isFile())return cand;
+   }
+   return null;
+  })();
+  if(!epAbs){
+   const cached=readJsonSafe(resolved.abs);
+   if(cached)return {ok:true,source:'cached',channel,path:resolved.rel,...cached};
+   throw Object.assign(new Error('Không tìm thấy episode.json để chạy lại packaging_lab.py.'),{status:404});
+  }
+  const coversAbs=coversResolved?.abs||autoDetectCoversDir(path.dirname(epAbs));
+  const audit=await runPackagingLabCli(channel,epAbs,coversAbs);
+  return {ok:true,source:'live',channel,path:resolved.rel,...audit};
+ }
+ let episode=String(input.episode||'').trim();
+ if(!episode){
+  const cp=readJsonSafe(path.join(production,'channels',channel,'checkpoint.json'));
+  episode=String(cp?.episode||'').trim();
+ }
+ if(!episode||!/^[A-Z0-9_-]{2,48}$/i.test(episode))throw Object.assign(new Error('Mã tập không hợp lệ.'),{status:400});
+ const found=findEpisodePackagingFiles(channel,episode);
+ if(!refresh&&found.reportAbs){
+  const cached=readJsonSafe(found.reportAbs);
+  if(cached)return {ok:true,source:'cached',channel,episode,path:found.reportRel,...cached};
+ }
+ if(found.episodeAbs){
+  const audit=await runPackagingLabCli(channel,found.episodeAbs,coversResolved?.abs||found.coversDirAbs);
+  return {ok:true,source:'live',channel,episode,path:found.episodeRel,...audit};
+ }
+ return {ok:false,exists:false,channel,episode,message:'Chưa tìm thấy packaging-gate0.json hoặc episode.json cho tập này.'};
+}
+async function handleVoiceQa(input){
+ const rawMedia=input.path||input.media||'';
+ if(!rawMedia)throw Object.assign(new Error('Thiếu đường dẫn tệp âm thanh/video (path).'),{status:400});
+ const media=resolveWorkspaceSafePath(rawMedia,{allowedExts:VOICE_QA_EXTS});
+ const refresh=input.refresh===true||input.refresh==='1'||input.refresh==='true';
+ let timing=null;
+ if(input.timing){
+  timing=resolveWorkspaceSafePath(input.timing,{allowedExts:['.json']});
+ }else{
+  const dir=path.dirname(media.abs);
+  for(const cand of ['timing.json','voice-timing.json','voice_timing.json']){
+   const fp=path.join(dir,cand);
+   if(fs.existsSync(fp)&&fs.statSync(fp).isFile()){
+    const doc=readJsonSafe(fp);
+    if(doc&&Array.isArray(doc.beats)){timing={abs:fp,stat:fs.statSync(fp)};break;}
+   }
+  }
+ }
+ const cacheKey=createHash('sha256')
+  .update(`${media.rel}:${media.stat.size}:${Math.round(media.stat.mtimeMs)}:${timing?timing.abs+':'+Math.round(timing.stat.mtimeMs):''}`)
+  .digest('hex').slice(0,16);
+ const cacheFile=path.join(data,'review-cache',`${cacheKey}.voice-qa.json`);
+ if(!refresh&&fs.existsSync(cacheFile)){
+  const cached=readJsonSafe(cacheFile);
+  if(cached)return {...cached,cached:true};
+ }
+ const scriptPath=path.join(root,'scripts','voice_qa.py');
+ if(!fs.existsSync(scriptPath))throw Object.assign(new Error('Thiếu scripts/voice_qa.py.'),{status:503});
+ const args=['-X','utf8',scriptPath,media.abs];
+ if(timing)args.push('--timing',timing.abs);
+ let parsed;
+ try{
+  const {stdout}=await execFileAsync('python',args,{windowsHide:true,timeout:60000,maxBuffer:16*1024*1024});
+  parsed=JSON.parse(String(stdout||'{}').trim());
+ }catch(err){
+  try{parsed=JSON.parse(String(err.stdout||'').trim());}
+  catch{throw Object.assign(new Error(`voice_qa.py thất bại: ${String(err.stderr||err.message).trim().slice(0,400)}`),{status:500});}
+ }
+ const out={...parsed,workspace_path:media.rel,cached:false,audited_at:new Date().toISOString()};
+ try{atomicWriteJSON(cacheFile,out);}catch{}
+ return out;
+}
 const server=http.createServer(async(req,res)=>{
  try{
   const host=req.headers.host||'';if(!isAllowedHost(host,role))return json(res,{error:'Chỉ truy cập cục bộ hoặc mạng Tailscale đã cấp quyền.'},403);
@@ -329,6 +551,21 @@ const server=http.createServer(async(req,res)=>{
     }
     return json(res,{error:'Phương thức không hợp lệ.'},405);
   }
+  if(route==='/api/packaging/audit'||route==='/api/voice/qa'){
+    authorizeFleetRequest(req,{activeRole:role});
+    let input={};
+    if(req.method==='GET'){
+      const params=new URL(req.url,'http://'+host).searchParams;
+      for(const [k,v] of params.entries())input[k]=v;
+    }else if(req.method==='POST'){
+      let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>256*1024)throw Error('Nội dung quá dài.');}
+      try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
+    }else{
+      return json(res,{error:'Phương thức không hợp lệ.'},405);
+    }
+    if(route==='/api/packaging/audit')return json(res,await handlePackagingAudit(input));
+    return json(res,await handleVoiceQa(input));
+  }
   const companion=host==='127.0.0.1:4321' && ['http://127.0.0.1:4320','http://localhost:4320'].includes(req.headers.origin) &&
     (route.startsWith('/api/studio/channel-chrome') || ['/channel-chrome.js','/api/studio/youtube','/api/studio/youtube/report'].includes(route));
   if(companion){
@@ -390,6 +627,13 @@ const server=http.createServer(async(req,res)=>{
    if(route==='/api/studio/muse/accounts')return json(res,await addMuseAccount(input),201);
    if(/^\/api\/studio\/muse\/account-(session|rename|delete|check)$/.test(route))return json(res,await manageMuseAccount(route.split('/').at(-1),input));
    if(route==='/api/studio/muse/video-routing')return json(res,await setVideoRouting(input));
+   if(route==='/api/studio/muse/proxy'){
+    const action=String(input.action||'save');
+    if(action==='test')return json(res,await testMuseProxy(input.proxy||''));
+    if(action==='clear')return json(res,await saveMuseProxy('',{restart:input.restart!==false}));
+    if(action==='save')return json(res,await saveMuseProxy(input.proxy||'',{restart:input.restart!==false}));
+    return json(res,{error:'Thao tác proxy Muse không hợp lệ.'},400);
+   }
    if(route==='/api/studio/muse/drafts')return json(res,museJobs.draft(input),201);
    if(route==='/api/studio/muse/submit')return json(res,await museJobs.submit(input.id),202);
    if(route==='/api/studio/muse/reconcile')return json(res,await museJobs.reconcile(input.id));
@@ -469,6 +713,7 @@ const server=http.createServer(async(req,res)=>{
   if(route==='/api/studio/backends')return json(res,backendReport());
   if(route==='/api/studio/gateway')return json(res,await gatewayStatus());
   if(route==='/api/studio/muse/account-session'||route==='/api/studio/muse/account-management')return json(res,{available:true});
+  if(route==='/api/studio/muse/proxy')return json(res,getMuseProxyStatus());
   if(route==='/api/studio/muse')return json(res,await museJobs.snapshot());
   if(/^\/api\/studio\/muse\/receipts\/[0-9a-f-]{36}$/.test(route))return json(res,museJobs.receipt(route.split('/').at(-1)));
   if(/^\/api\/studio\/muse\/media\/task_[a-f0-9]+$/.test(route))return await proxyMedia(req,res,route.split('/').at(-1));
@@ -483,7 +728,7 @@ const server=http.createServer(async(req,res)=>{
   if(/^\/production\/backend-preflight\/api-20261116-v[12]\/preflight\.mp4$/.test(route))return file(req,res,path.join(dataRoot,route.slice(1)));
   if(route.startsWith('/production/visual-lab/')){
    const target=path.resolve(dataRoot,decodeURIComponent(route.slice(1))),relative=path.relative(path.join(production,'visual-lab'),target);
-   if(relative.startsWith('..')||path.isAbsolute(relative)||!['.mp4','.png','.jpg','.html','.js','.css','.json','.wav'].includes(path.extname(target)))return json(res,{error:'Tệp mẫu không hợp lệ.'},403);
+   if(relative.startsWith('..')||path.isAbsolute(relative)||!['.mp4','.png','.jpg','.jpeg','.html','.js','.css','.json','.wav','.srt','.vtt'].includes(path.extname(target).toLowerCase()))return json(res,{error:'Tệp mẫu không hợp lệ.'},403);
    return file(req,res,target);
   }
   // Explicit authoring preview assets. Do not expose arbitrary episode JSON or scripts.

@@ -29,10 +29,10 @@ USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTM
 
 DEFAULT_PROFILES = {
     "abyss-fieldnotes": {
-        "engine": "doc-2d-3d",
+        "engine": "fieldnotes-25d-canvas",
         "market": "US",
         "language": "en-US",
-        "title_style": "question-mystery",
+        "title_style": "forensic-documentary",
         "seeds": [
             "deep sea creature",
             "mariana trench discovery",
@@ -43,12 +43,21 @@ DEFAULT_PROFILES = {
             "barreleye fish",
         ],
         "modifiers": ["why does", "how does", "what happens", "scientists found"],
-        "hook_template": "Open with a striking deep-sea survival puzzle on '{key}' in the first 12 seconds, then cut to 3-plane 2D mechanism + real Muse footage.",
-        "thumbnail_template": "High-contrast engraving-question style: dramatic creature silhouette + amber '#F5B82E' focal question on '{key}'.",
-        "rss_channels": [],
+        "hook_template": "Open 0:00-0:05 at 158 WPM with real NOAA/PLOS proof on '{key}', open loop before 0:25 (no culprit spoiler before 65%), then 2.5D Forensic Canvas + Depth Parallax.",
+        "thumbnail_template": "3-Variant Test & Compare (V1 Engraving / V2 Real ROV Proof / V3 Scale Anomaly) on '{key}': <=3 visual clusters, zero title-word duplication, WCAG >=7:1 at 160px.",
+        # Verified live US deep-sea & science documentary competitor channels (RSS Atom verified)
+        "rss_channels": [
+            "UCUXZgSMTJmPNFHUvKJGMe-Q",  # ApexMorph
+            "UCskKty8VpO8S7eLX0xU_u3A",  # Depth Theory
+            "UCAx7yvxYSzklMFbzAeriHaQ",  # LetsGoSwimmin'
+            "UCy6-V0dTuvNB_uFXpE5K5uQ",  # BeyondTheBlue
+            "UC0ggS8bt4v7NiZpDfGqNpZQ",  # ExtinctZoo
+            "UC176GAQozKKjhz62H8u9vQQ",  # Real Science
+            "UCG5_BraUMNcluZPZ__oOeKg",  # Natural World Facts
+        ],
     },
     "weather-casebook": {
-        "engine": "weather-doc",
+        "engine": "weather-25d-canvas",
         "market": "US",
         "language": "en-US",
         "title_style": "historical-casebook",
@@ -61,9 +70,19 @@ DEFAULT_PROFILES = {
             "deadliest flash flood us",
         ],
         "modifiers": ["how it happened", "documentary", "timeline", "trapped"],
-        "hook_template": "Open at the exact hour weather instruments failed during '{key}', anchor on verifiable NOAA data, and build minute-by-minute escalation.",
-        "thumbnail_template": "Archival storm photography + stark timestamp/metric badge highlighting '{key}'.",
-        "rss_channels": [],
+        "hook_template": "Open 0:00-0:05 at 158-165 WPM with verifiable NOAA/NWS/NIST radar or timestamp proof on '{key}', open loop before 0:25 (no climax spoiler before 65%), then Hybrid 2.5D Weather Canvas (Doppler/USDA/NIST) + <=6 Muse takes.",
+        "thumbnail_template": "3-Variant Test & Compare (V1 Storm Charcoal / V2 Radar-Aerial Split / V3 Survival Blueprint) on '{key}': <=3 visual clusters, zero title-word duplication, WCAG >=7:1 at 160px.",
+        # Verified live US weather documentary peer channels (from weather-casebook/peer-watch.json)
+        "rss_channels": [
+            "UCI09lptkCs_cL4dUC5FUhqA",  # 321 MPH
+            "UCCtYdNBm-8C_wZk0n6u8VnQ",  # weatherbox studios
+            "UCuFxM1HTY6SONb_FICAl6gQ",  # Carly Anna WX
+            "UCExoatT7XZAzUZvfPtnDgvQ",  # FAULT LINES
+            "UC1m3X51t-Q6rFZ328SI1Q7g",  # Patrick History Remaker
+            "UCXYGYWbG38bJmOQjLCgFPdQ",  # Queke
+            "UC4KkrlwRm83xWvZXSQc4DCQ",  # Overcast
+            "UC8tK1-8iqtdx77cIkeAWnUQ",  # Skyquake
+        ],
     },
     "second-bell": {
         "engine": "muse-film",
@@ -255,7 +274,10 @@ def load_profiles(data_root: Path) -> dict:
     merged = {}
     for slug, default in DEFAULT_PROFILES.items():
         override = saved.get(slug) if isinstance(saved.get(slug), dict) else {}
-        merged[slug] = {**default, **override}
+        combined = {**default, **override}
+        if not combined.get("rss_channels") and default.get("rss_channels"):
+            combined["rss_channels"] = list(default["rss_channels"])
+        merged[slug] = combined
     for slug, override in saved.items():
         if slug not in merged and isinstance(override, dict):
             merged[slug] = {**DEFAULT_PROFILES["abyss-fieldnotes"], **override}
@@ -271,7 +293,11 @@ def collect_own_titles(data_root: Path, slug: str) -> list[str]:
         if isinstance(q, dict) and q.get("title"):
             titles.append(str(q["title"]))
     links = read_json(data_root / "data/channel-links.json", {}) or {}
-    yt_id = cp.get("youtube_channel_id") or links.get(slug) or ("UC0HHGW2X_MPmuB8CQ_HzV_Q" if slug == "abyss-fieldnotes" else None)
+    yt_id = (
+        cp.get("youtube_channel_id")
+        or links.get(slug)
+        or ("UC0HHGW2X_MPmuB8CQ_HzV_Q" if slug == "abyss-fieldnotes" else ("UCrTkobPvAIWmyQMqqojUOnA" if slug == "weather-casebook" else None))
+    )
     if yt_id:
         obs = read_json(data_root / "data/channel-observations" / f"{yt_id}.json", {}) or {}
         for v in obs.get("videos") or []:
@@ -297,12 +323,73 @@ def collect_board_competitors(data_root: Path, slug: str) -> list[dict]:
 def load_growth_hint(data_root: Path, slug: str) -> dict:
     plan = read_json(data_root / "data/growth" / f"{slug}-evolution-plan.json", {}) or {}
     bandit = plan.get("packaging_bandit") or {}
+    default_best = "storm-charcoal" if slug == "weather-casebook" else "engraving-question"
+    default_explore = "radar-aerial-split" if slug == "weather-casebook" else "contrast-mystery"
     return {
-        "best_archetype": bandit.get("exploit_best") or "engraving-question",
-        "explore_archetype": bandit.get("thompson_pick") or "contrast-mystery",
+        "best_archetype": bandit.get("exploit_best") or default_best,
+        "explore_archetype": bandit.get("thompson_pick") or default_explore,
         "median_views": plan.get("median_views", 0),
         "top_directive": (plan.get("gepa_pareto_directives") or [{}])[0].get("mutation", ""),
     }
+
+
+DOC_TITLE_ARCHETYPES = (
+    # Curated viral US documentary archetypes (strictly <= 55 chars, zero robotic "Shouldn't Be Possible")
+    ("experiment_outcome", "Scientists Filmed {entity} 6,500 Feet Down"),
+    ("survival_threat", "Why You'd Never Want to Meet {entity}"),
+    ("biology_rupture", "Nothing Survives Down Here. Except {entity}."),
+    ("forensic_clue", "What Scientists Found Inside {entity}"),
+    ("impossible_scale", "The Deep-Sea Physics Behind {entity}"),
+    ("apex_reversal", "Inside {entity}: 2 Miles Below Sunlight"),
+)
+
+WEATHER_TITLE_ARCHETYPES = (
+    # Curated viral US weather documentary archetypes (strictly <= 55 chars)
+    ("storm_charcoal", "The Night {entity} Vanished Off Radar"),
+    ("radar_aerial_split", "Inside {entity}: When the Warnings Failed"),
+    ("survival_blueprint", "How Anyone Survived {entity}"),
+    ("contrast_mystery", "Why {entity} Caught Everyone Off Guard"),
+    ("number_proof", "The 15 Minutes That Changed {entity}"),
+    ("micro_timeline", "What Happened When {entity} Hit Town"),
+)
+
+_TRAILING_STOPS = {"a", "an", "the", "of", "in", "on", "at", "to", "for", "with", "and", "or", "by", "from"}
+
+
+def _fit_title_limit(text: str, max_len: int = 55) -> str:
+    clean = re.sub(r"\s+", " ", str(text or "").strip())
+    if len(clean) <= max_len:
+        return clean
+    end_punct = clean[-1] if clean[-1] in ("?", ".") else ""
+    body = clean[:-1].rstrip() if end_punct else clean
+    budget = max_len - len(end_punct)
+    words = body.split(" ")
+    kept = []
+    for w in words:
+        cand = (" ".join(kept + [w])).strip()
+        if len(cand) <= budget:
+            kept.append(w)
+        else:
+            break
+    while len(kept) > 2 and kept[-1].lower().strip(",;:-—") in _TRAILING_STOPS:
+        kept.pop()
+    out = " ".join(kept).rstrip(",;:-— ")
+    if not out:
+        out = body[:budget].rstrip()
+    return (out + end_punct)[:max_len]
+
+
+def _format_entity(keyword: str, max_chars: int = 24) -> str:
+    clean = re.sub(r"\s+", " ", str(keyword or "").strip())
+    # Strip leading question/search filler so entity plugs cleanly into documentary templates
+    clean = re.sub(r"^(?:why does|how does|what happens to|what is|scientists found|video of)\s+", "", clean, flags=re.I).strip(" ?!.")
+    if not clean:
+        clean = str(keyword or "").strip()
+    words = [w.capitalize() if w.lower() not in ("of", "in", "the", "and", "on", "to") or i == 0 else w.lower() for i, w in enumerate(clean.split())]
+    out = " ".join(words)
+    if len(out) <= max_chars:
+        return out
+    return _fit_title_limit(out, max_chars)
 
 
 def make_suggested_title(keyword: str, profile: dict, best_archetype: str) -> str:
@@ -310,21 +397,63 @@ def make_suggested_title(keyword: str, profile: dict, best_archetype: str) -> st
     if not clean:
         return ""
     lang = profile.get("language", "en-US")
-    style = profile.get("title_style", "question-mystery")
+    style = profile.get("title_style", "forensic-documentary")
     if lang.startswith("vi"):
         return f"Bí ẩn phía sau {clean} (Và cú lật không ai ngờ)"
     titled = clean[0].upper() + clean[1:]
-    if re.match(r"^(why|how|what)\b", clean, re.I):
-        return f"{titled}?"
     if style == "historical-casebook":
-        return f"The {titled.title()}: Hour-by-Hour Collapse"
+        wx_clean = re.sub(r"^(?:how it happened|documentary|timeline|trapped)\s+", "", clean, flags=re.I)
+        wx_clean = re.sub(r"\s+(?:documentary|timeline|how it happened|trapped)$", "", wx_clean, flags=re.I).strip() or clean
+        if re.match(r"^(?:why|how|what)\s+(?:did|was|were|does|do|is|are|happened)\b", wx_clean, re.I) and len(wx_clean) <= 54:
+            q = (wx_clean[0].upper() + wx_clean[1:]).rstrip("?.!") + "?"
+            return _fit_title_limit(q, 55)
+        entity = _format_entity(wx_clean, max_chars=24)
+        entity = re.sub(r"\b(?:Us|Ef[0-5]|F[0-5]|Mph|Noaa|Nws)\b", lambda m: m.group(0).upper(), entity)
+        wx_pref = {
+            "storm-charcoal": 0,
+            "radar-aerial-split": 1,
+            "survival-blueprint": 2,
+            "contrast-mystery": 3,
+            "number-proof": 4,
+        }
+        base_idx = wx_pref.get(best_archetype, 0)
+        h_idx = hashlib.sha256(clean.lower().encode("utf-8")).digest()[0]
+        pick_idx = base_idx if (h_idx % 2 == 0) else (h_idx % len(WEATHER_TITLE_ARCHETYPES))
+        _, tpl = WEATHER_TITLE_ARCHETYPES[pick_idx]
+        candidate = tpl.format(entity=entity)
+        if len(candidate) > 55:
+            short_entity = _format_entity(wx_clean, max_chars=18)
+            short_entity = re.sub(r"\b(?:Us|Ef[0-5]|F[0-5]|Mph|Noaa|Nws)\b", lambda m: m.group(0).upper(), short_entity)
+            candidate = tpl.format(entity=short_entity)
+        return _fit_title_limit(candidate, 55)
     if style == "narrative-twist":
-        return f"{titled.title()} — Nobody Noticed Until The Final Second"
+        return _fit_title_limit(f"{titled.title()} — One Clue Changed Everything", 55)
     if style == "satisfying-sim":
-        return f"{titled.title()} Until The Simulation Breaks"
-    if best_archetype == "number-proof":
-        return f"Why {titled} Survives What Kills Everything Else"
-    return f"Why {titled} Shouldn't Be Possible"
+        return _fit_title_limit(f"{titled.title()} Until The Physics Breaks", 55)
+
+    # Viral US documentary archetypes (<= 55 chars, never robotic "Shouldn't Be Possible")
+    if re.match(r"^(?:why|how|what)\b", clean, re.I) and len(clean) <= 54:
+        q = titled.rstrip("?.!") + "?"
+        return _fit_title_limit(q, 55)
+
+    entity = _format_entity(clean, max_chars=24)
+    arch_pref = {
+        "engraving-question": 1,  # Why You'd Never Want to Meet {entity}
+        "contrast-mystery": 2,    # Nothing Survives Down Here. Except {entity}.
+        "number-proof": 0,        # Scientists Filmed {entity} 6,500 Feet Down
+        "split-before-after": 3,  # What Scientists Found Inside {entity}
+        "dramatic-reaction": 5,   # How {entity} Survives 2 Miles Underwater
+    }
+    base_idx = arch_pref.get(best_archetype, 0)
+    h_idx = hashlib.sha256(clean.lower().encode("utf-8")).digest()[0]
+    # Rotate deterministically across curated archetypes while biasing toward best_archetype
+    pick_idx = base_idx if (h_idx % 2 == 0) else (h_idx % len(DOC_TITLE_ARCHETYPES))
+    _, tpl = DOC_TITLE_ARCHETYPES[pick_idx]
+    candidate = tpl.format(entity=entity)
+    if len(candidate) > 55:
+        short_entity = _format_entity(clean, max_chars=18)
+        candidate = tpl.format(entity=short_entity)
+    return _fit_title_limit(candidate, 55)
 
 
 def score_candidate(
@@ -393,6 +522,7 @@ def score_candidate(
             "suggest_hits": len(suggest_ranks),
             "best_suggest_rank": min(suggest_ranks) if suggest_ranks else None,
             "competitor_matches": len(rss_matches),
+            "max_outlier_ratio": round(max((m.get("outlier_ratio") or 0.0) for m in rss_matches), 2) if rss_matches else None,
             "top_competitor_video": rss_matches[0] if rss_matches else None,
         },
     }
@@ -447,28 +577,36 @@ def scan_channel(
                 cand = f"{mod} {seed}" if m_i == 0 else f"{seed} {mod}"
                 suggest_map.setdefault(cand.lower(), []).append(idx + m_i)
 
-    # 2. Collect Competitor RSS videos (for any /channel/UC... URL in board or profile)
-    rss_ids = list(profile.get("rss_channels") or [])
+    # 2. Collect Competitor RSS videos (parallel fan-out, resilient fallback if any feed fails)
+    rss_ids = list(dict.fromkeys(profile.get("rss_channels") or []))
     for r in rivals:
         m = re.search(r"/channel/(UC[\w-]{22})", str(r.get("url") or ""))
         if m and m.group(1) not in rss_ids:
             rss_ids.append(m.group(1))
     rss_videos = []
-    if not offline:
-        for cid in rss_ids[:5]:
-            vids = fetch_youtube_rss(cid, timeout=4.0)
+    if not offline and rss_ids:
+        target_ids = rss_ids[:10]
+        with ThreadPoolExecutor(max_workers=min(7, len(target_ids))) as pool:
+            fetched_lists = list(pool.map(lambda cid: fetch_youtube_rss(cid, timeout=5.0), target_ids))
+        for vids in fetched_lists:
             if vids:
                 network_live = True
                 counts = [v["views"] for v in vids if isinstance(v.get("views"), int) and v["views"] > 0]
                 med = statistics.median(counts) if counts else None
                 for v in vids:
-                    ratio = round(v["views"] / med, 2) if (med and isinstance(v.get("views"), int)) else 1.0
+                    ratio = round(v["views"] / med, 2) if (med and med > 0 and isinstance(v.get("views"), int)) else 1.0
+                    v["channel_median"] = int(round(med)) if med else None
                     v["outlier_ratio"] = ratio
                 rss_videos.extend(vids)
 
-    # Also read local peer_watch snapshot if available (e.g. weather-casebook or any future channel)
-    peer_pub = read_json(data_root / "production/channels" / slug / "peer-watch/readings.json", {}) or {}
+    # Also read local peer_watch snapshot if available (check visual-lab/peer-watch/{slug}.json FIRST)
+    peer_pub = (
+        read_json(data_root / "production/visual-lab/peer-watch" / f"{slug}.json", None)
+        or read_json(data_root / "production/channels" / slug / "peer-watch/readings.json", {})
+        or {}
+    )
     peer_outliers = []
+    seen_peer_vids: set[str] = set()
     if peer_pub.get("days"):
         latest_day = peer_pub["days"][0]
         for p in latest_day.get("peers") or []:
@@ -476,15 +614,20 @@ def scan_channel(
             for slot in ("growing", "latest"):
                 v = p.get(slot)
                 if isinstance(v, dict) and v.get("title"):
+                    vid_id = str(v.get("id") or "")
+                    if vid_id and vid_id in seen_peer_vids:
+                        continue
+                    if vid_id:
+                        seen_peer_vids.add(vid_id)
                     ratio = round(v["views"] / med, 2) if (med and v.get("views")) else 1.0
                     peer_outliers.append({
-                        "id": v.get("id", ""),
+                        "id": vid_id,
                         "title": v["title"],
                         "channel": p.get("name", ""),
                         "views": v.get("views"),
                         "delta": v.get("delta"),
                         "outlier_ratio": ratio,
-                        "url": f"https://www.youtube.com/watch?v={v.get('id')}" if v.get("id") else "",
+                        "url": f"https://www.youtube.com/watch?v={vid_id}" if vid_id else "",
                     })
 
     all_comp_videos = rss_videos + peer_outliers

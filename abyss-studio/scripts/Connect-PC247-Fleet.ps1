@@ -47,7 +47,12 @@ try {
 
 # 3. Optional Burst Worker mode on Laptop
 if ($StartBurstWorker) {
-  if (-not $Token) {
+  $savedTokenFile = Join-Path $env:LOCALAPPDATA 'AbyssStudio\Fleet\pc247-hub-token.json'
+  if (-not $Token -and (Test-Path -LiteralPath $savedTokenFile)) {
+    $env:ABYSS_FLEET_TOKEN_FILE = $savedTokenFile
+  } elseif ($Token) {
+    $env:ABYSS_FLEET_TOKEN = $Token
+  } else {
     Write-Host "[CAN TOKEN] Truyen -Token '<fleet-token>' (copy tu tab Doi may tren PC 24/7) de chay Laptop Burst Worker." -ForegroundColor Yellow
     exit 2
   }
@@ -55,9 +60,9 @@ if ($StartBurstWorker) {
   $env:ABYSS_ROLE = 'worker'
   $env:ABYSS_NODE_ID = $NodeId
   $env:ABYSS_HUB_URL = $hubUrl
-  $env:ABYSS_FLEET_TOKEN = $Token
-  $env:ABYSS_CAPABILITIES = 'gpu:nvenc,codex,qa,radar,voice,review-media'
+  $env:ABYSS_CAPABILITIES = 'gpu:nvenc,roblox,codex,qa,radar,voice,review-media'
   $env:ABYSS_WORK_STEALING = '1'
+  $env:ABYSS_AUTO_UPDATE = '0'
   & node.exe (Join-Path $studioRoot 'scripts\fleet-worker.mjs')
 } else {
   Write-Host "`n[3/3] San sang! De bat Laptop lam Burst Worker phu render cung PC 24/7, chay them -StartBurstWorker -Token '<token>'." -ForegroundColor Green

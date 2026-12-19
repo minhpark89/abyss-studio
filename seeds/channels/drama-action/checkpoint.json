@@ -2,33 +2,58 @@
   "slug": "drama-action",
   "name": "Drama & Action Lab",
   "prefix": "DA",
-  "date": "2026-12-15",
+  "date": "2026-12-18",
   "episode": "DA01",
-  "title": "Zero Dark Pier (Pilot Hook & Voice Benchmark)",
+  "title": "Zero Dark Pier (Chặng 4 Engine Standardized + Proof 10/10 PASS)",
   "language": "en-US",
   "market": "US",
-  "status": "DA01 · Đã khởi tạo khung Kênh #6 Drama & Action (ưu tiên chạy 24/7 trên PC desktop-i7k27on 100.65.133.58) cùng bộ giọng cảm xúc đa cung bậc và hạt giống Radar. Chưa gửi render take Muse.",
-  "publication": "Chưa xuất bản — đang ở giai đoạn kiểm chứng giọng đọc mẫu & chốt Gate 1.",
-  "next": "Nghe kiểm tra mẫu giọng DA01 tại phòng nghe A/B, sau đó quét Radar Key ngách Drama & Action và chọn đề tài chốt Gate 1 (Title + 2 Bìa A/B + 15 giây mở đầu) trên PC 24/7.",
+  "status": "DA01 · ĐÃ HOÀN TẤT CHẶNG 4: Chuẩn hóa toàn diện engine Neo-Noir 2.5D Action Thriller (`engine-drama` · `drama-25d-canvas`), chốt kịch bản flagship 12 phút `DA01` (64 beats, 2,027 từ, 6-Act + 3 Mid-Roll + Act 5 Sinh tồn 3 lựa chọn + 3 Companion Shorts), chứng minh thực tế Proof `da01-proof-45s` đạt 10/10 cổng QA (`voice_qa 94/100`, `-13.9 LUFS`, `LRA 7.0 LU`, `0` digital-zero, `57.05 fps` Direct RGBA→NVENC, `0` JPEG trung gian, `0` khung rớt Chromium playback, nửa phải End-Screen `#050608` sạch) và Gate 0 Packaging `5/5` tiêu đề `100/100` + `3/3` bìa Test & Compare `D1/D2/D3` PASS. Sẵn sàng giao Codex dựng Full 12 phút `DA01` trên PC 24/7 (`pc-247-hub`) hoặc Laptop burst.",
+  "publication": "Chưa xuất bản — bản kiểm chuẩn Proof + 3 Bìa Test & Compare + Manifest 12 phút đã sẵn sàng duyệt Gate 1 trước khi dựng Full `DA01`.",
+  "next": "Chủ kênh duyệt bộ 3 bìa Test & Compare `D1/D2/D3`, xem bản Proof `review.html`, rồi chạy lệnh `engine-drama/run_episode.py` dựng tập dài `DA01` 12 phút + 3 Companion Shorts (ưu tiên PC 24/7 `pc-247-hub` RTX 3060 12GB).",
   "jobs": [],
   "decisions": [
-    "Kênh #6 chuyên ngách Drama & Action tốc độ cao, chạy song song kênh Roblox trên PC 24/7 (desktop-i7k27on · 100.65.133.58).",
-    "Áp dụng bắt buộc công thức Packaging First (Gate 1 chốt Title + 2 Bìa A/B trước khi render) và bộ Giọng đọc Cảm xúc đa ngôn ngữ (voice_director/engine/master/qa.py, 0 USD).",
-    "Tái sử dụng drama-pipeline-lab cho bảng đạo diễn 6 trường, kiểm continuity cắt cảnh, và Scene DAG để sửa lẻ từng cảnh không render lại cả tập."
+    "Khóa chuẩn kênh #6 `Drama & Action Lab` (`drama-action`, tiền tố `DA`) theo ngách Neo-Noir 2.5D High-Stakes Action Thriller (`11–13 phút`, 6-Act, ZERO `0:28` rewind cliff, 3 Mid-Roll, Act 5 Ma trận Sinh tồn 3 lựa chọn, cú lật chính > 65%, End-Screen `#050608` nửa phải sạch) + 3 Companion Shorts `28–35s`.",
+    "Chuẩn hóa 100% sản xuất qua `engine-drama/run_episode.py` (`drama-25d-canvas`, Direct RGBA→NVENC `0` JPEG trung gian, 8 nguyên thủy Neo-Noir 2.5D, trần cứng `<= 6` Hero Muse Takes có auto-fallback 2.5D, Drama Copyright Firewall, 0% 3D nhựa, cấm tuyệt đối nhãn `AI RECONSTRUCTION` hay mã `DA01` trên khung hình).",
+    "Phân bổ 2 PC Tailscale Fleet: Laptop (`laptop-burst` · RTX 3050 Ti 4GB) thiết kế kịch bản, Gate 0 Packaging & Proof QA; PC 24/7 (`pc-247-hub` · `100.65.133.58` · RTX 3060 12GB) kéo `<= 6` Muse takes & render Long-Form song song kênh `robolox` theo khóa Single-Writer từng kênh.",
+    "Giọng đọc bắt buộc Expressive Voice v2 (`voice_director.py` + `voice_engine.py` với 5 hồ sơ cảm xúc thriller `noir_whisper`/`tactical_brief`/`confrontation_grit`/`adrenaline_burst`/`twist_gravitas` + 6 SFX hành động SciPy khóa khung `0.00ms`, `voice_qa >= 85/100`, `-14.0 LUFS`, `LRA 4.5–6.5 LU`, `0` digital-zero, `0` hơi thở giả)."
   ],
   "queue": [
     {
+      "episode": "DA01",
+      "title": "11 Seconds Before Pier 9 Went Dark, He Hid the Tape (Zero Dark Pier · 12m)",
+      "status": "Đã hoàn tất manifest flagship 64 beats (`engine-drama/examples/da01-zero-dark-pier-12m/episode.json`), Gate 0 PASS (`5/5` tiêu đề `100/100`, `3/3` bìa `D1/D2/D3`), Proof 10/10 PASS (`voice_qa 94/100`). Sẵn sàng dựng Full."
+    },
+    {
       "episode": "DA02",
-      "title": "The Last Freight Train Out of Sector 4",
-      "status": "Đề xuất tập test #2 — rượt đuổi & cú lật nhân chứng trong khoang hàng khép kín."
+      "title": "The Last Freight Train Out of Sector 4 Had No Driver",
+      "status": "Đích nối Hard Non-Outro Bridge từ cuối DA01 — toa số 7 mang cùng chữ ký Manifest 409 trước khi hầm đóng kín."
     },
     {
       "episode": "DA03",
-      "title": "Forty Seconds Before the Vault Locks",
-      "status": "Đề xuất tập test #3 — đếm ngược sinh tồn & phản bội nội bộ trong 1 bối cảnh kín."
+      "title": "40 Seconds Before the Vault Locks: One Code Failed",
+      "status": "Đề xuất tập #3 — đếm ngược 40 giây khóa hầm tiền & phản bội nội bộ trong 1 bối cảnh kín."
+    },
+    {
+      "episode": "DA04",
+      "title": "Floor 19 Went Silent for 90 Seconds. Why?",
+      "status": "Đề xuất tập #4 — mất điện & đứng camera 90 giây tầng 19, không ai ra vào thang máy."
+    },
+    {
+      "episode": "DA05",
+      "title": "Two Men Checked In With the Exact Same Passport",
+      "status": "Đề xuất tập #5 — hai hành khách trùng số hộ chiếu tuyệt đối tại cổng 14."
     }
   ],
   "master": null,
   "upload_manifest": null,
-  "links": {}
+  "links": {
+    "MP4 kiểm chuẩn Proof 16:9 (10/10 QA PASS)": "production/visual-lab/da-engine-test/da01-proof-45s/delivery/da01-zero-dark-pier-proof-45s.mp4",
+    "Trang duyệt Proof 16:9 (review.html)": "production/visual-lab/da-engine-test/da01-proof-45s/delivery/review.html",
+    "MP4 kiểm chuẩn Companion Short 9:16 (10/10 QA PASS)": "production/visual-lab/da-engine-test/da01-proof-45s/shorts/short_1/delivery/da01-zero-dark-pier-proof-45s-short_1.mp4",
+    "Trang duyệt Companion Short 9:16 (review.html)": "production/visual-lab/da-engine-test/da01-proof-45s/shorts/short_1/delivery/review.html",
+    "Biên bản kiểm 10 cổng Proof": "production/visual-lab/da-engine-test/da01-proof-45s/qa/verify-report.json",
+    "Bảng 3 bìa Test & Compare (D1-D3)": "production/visual-lab/da-engine-test/covers/covers/drama-grid-preview.jpg",
+    "Manifest Flagship DA01 12 phút": "production/channels/drama-action/engine-drama/examples/da01-zero-dark-pier-12m/episode.json",
+    "Quy chuẩn Engine Form DA01+": "production/channels/drama-action/ENGINE_FORM.md"
+  }
 }

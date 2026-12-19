@@ -38,12 +38,47 @@ export function createChecklistStore({rootDir = path.join(data, 'checklists')} =
   function init({channel, episode, title, engine = 'doc-2d-3d', maxQaRetries = DEFAULT_MAX_ATTEMPTS, scenes = []}) {
     const file = fileFor(channel, episode);
     const now = new Date().toISOString();
+    const isV2Canvas = engine === 'fieldnotes-25d-canvas' || engine === 'weather-25d-canvas' || engine === 'drama-25d-canvas';
+    const isWeather25d = engine === 'weather-25d-canvas';
+    const isDrama25d = engine === 'drama-25d-canvas';
     const items = [
       {id: 'brief_hook', stage: 'brief_hook', title: 'Chốt Brief, Hook 30s & Storyboard', kind: 'agent', depends_on: [], status: 'failing', attempts: 0, max_attempts: maxQaRetries, evidence_sha256: null, last_error: null},
-      {id: 'gate1_brief_approval', stage: 'gate1_brief_approval', title: 'Gate 1 · Chủ kênh duyệt Brief & Hook', kind: 'hitl_gate', gate_kind: 'brief_hook', depends_on: ['brief_hook'], status: 'failing', attempts: 0, max_attempts: 1, approval_id: null, evidence_sha256: null, last_error: null},
-      {id: 'script_and_vo', stage: 'script_and_vo', title: 'Kịch bản hoàn chỉnh, VO & canh mốc từ', kind: 'agent', depends_on: ['gate1_brief_approval'], status: 'failing', attempts: 0, max_attempts: maxQaRetries, evidence_sha256: null, last_error: null},
-      {id: 'assets_and_takes', stage: 'assets_and_takes', title: 'Tư liệu, take Muse / asset 3D-2D & kiểm biên nhận', kind: 'agent', depends_on: ['script_and_vo'], status: 'failing', attempts: 0, max_attempts: maxQaRetries, evidence_sha256: null, last_error: null},
     ];
+    if (isV2Canvas) {
+      items.push({
+        id: 'packaging_gate0',
+        stage: 'packaging_gate0',
+        title: 'Gate 0 · Packaging Lab (5 Tiêu đề <=58ch + 3 Bìa Test & Compare + Script Retention QA)',
+        kind: 'agent',
+        depends_on: ['brief_hook'],
+        status: 'failing',
+        attempts: 0,
+        max_attempts: maxQaRetries,
+        evidence_sha256: null,
+        last_error: null,
+      });
+    }
+    items.push(
+      {id: 'gate1_brief_approval', stage: 'gate1_brief_approval', title: 'Gate 1 · Chủ kênh duyệt Brief & Hook', kind: 'hitl_gate', gate_kind: 'brief_hook', depends_on: [isV2Canvas ? 'packaging_gate0' : 'brief_hook'], status: 'failing', attempts: 0, max_attempts: 1, approval_id: null, evidence_sha256: null, last_error: null},
+      {id: 'script_and_vo', stage: isV2Canvas ? 'media_and_voice' : 'script_and_vo', title: 'Kịch bản hoàn chỉnh, VO & canh mốc từ', kind: 'agent', depends_on: ['gate1_brief_approval'], status: 'failing', attempts: 0, max_attempts: maxQaRetries, evidence_sha256: null, last_error: null},
+    );
+    if (isV2Canvas) {
+      items.push({
+        id: 'voice_v2_qa',
+        stage: 'media_and_voice',
+        title: 'Voice Cảm Xúc v2 & QA (voice_qa >= 85/100, LRA 4.5–6.5 LU, -14.0 LUFS, 0 digital-zero)',
+        kind: 'qa_loop',
+        depends_on: ['script_and_vo'],
+        status: 'failing',
+        attempts: 0,
+        max_attempts: maxQaRetries,
+        evidence_sha256: null,
+        last_error: null,
+      });
+    }
+    items.push(
+      {id: 'assets_and_takes', stage: isV2Canvas ? 'media_and_voice' : 'assets_and_takes', title: isWeather25d ? 'Tư liệu Copyright Firewall (NOAA/NWS/NIST/USDA/USGS PD) & trần <=6 Muse takes' : (isDrama25d ? 'Tư liệu Copyright Firewall (Neo-Noir 2.5D/PD/CC BY) & trần <=6 Muse hero takes' : (isV2Canvas ? 'Tư liệu Copyright Firewall (PD/CC BY) & Depth-Anything-V2 cache' : 'Tư liệu, take Muse / asset 3D-2D & kiểm biên nhận')), kind: 'agent', depends_on: [isV2Canvas ? 'voice_v2_qa' : 'script_and_vo'], status: 'failing', attempts: 0, max_attempts: maxQaRetries, evidence_sha256: null, last_error: null},
+    );
     const renderDeps = ['assets_and_takes'];
     for (const sc of scenes) {
       const scId = `scene_${String(sc.id || sc).replace(/[^a-zA-Z0-9_-]/g, '_')}`;

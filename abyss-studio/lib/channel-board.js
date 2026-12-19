@@ -7,7 +7,7 @@ import {changeCompetitor} from './competitor-watch.js';
 const stages=['todo','doing','review','done'];
 const levels=['normal','high','low'];
 const colorSet=['sea','iris','sun','rose','blue'];
-const normalize=value=>value.trim().normalize('NFC').toLocaleLowerCase('vi');
+const normalize=value=>String(value||'').trim().normalize('NFC').toLocaleLowerCase('vi');
 function fail(message,status=400){throw Object.assign(new Error(message),{status});}
 function field(value,max,required=false){
  if(typeof value!=='string'||value.trim().length>max||(required&&!value.trim()))fail('Kiểm tra độ dài và các ô bắt buộc.');

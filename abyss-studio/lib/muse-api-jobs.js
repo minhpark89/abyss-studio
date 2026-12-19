@@ -142,9 +142,10 @@ export function createJobService({directory=path.join(data,'studio-api-jobs'),re
   const id=input.request_id||randomUUID();filename(id);
   const prompt=String(input.prompt||'').trim();if(prompt.length<10||prompt.length>12000)throw new GatewayError('Prompt cần từ 10 đến 12.000 ký tự.',400);
   const episode=input.episode||'lab';if(!options().some(e=>e.id===episode))throw new GatewayError('Tập chưa qua kiểm nguồn, kịch bản và storyboard; hoặc đã chốt bản hiện tại.',409);
-  const aspect=input.aspect_ratio||'16:9';if(!['16:9','9:16','1:1'].includes(aspect))throw new GatewayError('Tỷ lệ khung không hợp lệ.',400);
+  const aspect=input.aspect_ratio||'16:9';if(!['21:9','16:9','4:3','1:1','3:4','9:16'].includes(aspect))throw new GatewayError('Tỷ lệ khung không hợp lệ.',400);
+  const rawDuration=Number(input.duration??10);const duration=Number.isFinite(rawDuration)&&rawDuration>=4&&rawDuration<=30?Math.round(rawDuration):10;
   const reference=input.reference_image||'';if(reference&&(!DATA_URI_RE.test(reference)||reference.length>8*1024*1024))throw new GatewayError('Ảnh cần là PNG, JPEG hoặc WebP dưới 6 MB.',400);
-  const payload={prompt,model:'muse-video',duration:10,aspect_ratio:aspect,resolution:'720p',...(reference?{reference_image:reference}:{})};
+  const payload={prompt,model:'muse-video',duration,aspect_ratio:aspect,resolution:'720p',...(reference?{reference_image:reference}:{})};
   const title=String(input.title||'Mẫu kiểm hình').trim().slice(0,100),digest=hash(JSON.stringify({episode,title,payload}));
   if(fs.existsSync(filename(id))){const existing=read(id);if(existing.request_hash!==digest)throw new GatewayError('Biên nhận này đã thuộc một nội dung khác.',409);return presentLocal(existing);}
   const refSha=reference?hash(reference):null;
@@ -157,8 +158,11 @@ export function createJobService({directory=path.join(data,'studio-api-jobs'),re
  function failureMessage(raw){
   if(!raw)return null;
   if(/gateway dial:.*bad handshake.*\b502\b/i.test(raw))return 'Muse trả HTTP 502 khi mở kết nối tạo media. Đã giữ biên nhận của cảnh.';
-  if(/session|expired|会话|失效/i.test(raw))return 'Phiên Muse hết hạn. Cần kết nối lại đúng tài khoản.';
-  if(/quota|limit|额度|region|地区|country/i.test(raw))return 'Muse báo giới hạn tài khoản hoặc khu vực. Đọc biên nhận trước khi làm tiếp.';
+  if(/did not assign a VM|status=unavailable/i.test(raw))return 'Muse chặn vùng IP (ví dụ IP Châu Âu EU). Hãy đổi sang proxy HTTP Mỹ (US) trong mục Proxy Muse.';
+  if(/session|expired|会话|失效|401|Authentication required/i.test(raw))return 'Phiên Muse hết hạn. Cần thay cookie cho đúng tài khoản.';
+  if(/国家\/地区不提供视频生成|所在国家\/地区不提供|地区限制|所在地区不可用|country or region|not available in your/i.test(raw))return 'Muse báo chặn khu vực tạo video (IP Việt Nam hoặc vùng chưa hỗ trợ). Hãy gắn proxy HTTP Mỹ (US) vào mục Proxy Muse.';
+  if(/过去\s*24\s*小时|24[- ]hour limit|quota|limit|额度|上限|限额/i.test(raw))return 'Tài khoản Muse đã chạm hạn mức 24h hoặc hạn mức tuần. Hãy đổi sang tài khoản khác hoặc chờ reset.';
+  if(/模型未生成媒体|仅返回文本/i.test(raw))return 'Muse chỉ trả lời chữ (chưa có tệp MP4 sau thời gian chờ). Mở lịch sử chat trên muse.ai để kiểm tra phản hồi gốc.';
   return 'Muse chưa hoàn tất tác vụ. Giữ biên nhận để đối chiếu.';
  }
  function safeTask(t,local){

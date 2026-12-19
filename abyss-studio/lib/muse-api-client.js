@@ -4,6 +4,7 @@ import path from 'node:path';
 import {data} from './config.js';
 export const apiBase='http://127.0.0.1:18610';
 let cookie='',cookieAt=0;
+export function resetAdminCookie(){cookie='';cookieAt=0;}
 const credentials=()=>JSON.parse(fs.readFileSync(path.join(data,'muse-api-vip/local-credentials.json'),'utf8'));
 export class GatewayError extends Error {
  constructor(message,status=503){super(message);this.status=status;}

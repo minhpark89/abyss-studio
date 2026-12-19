@@ -293,6 +293,8 @@ if (import.meta.url === `file://${process.argv[1]?.replaceAll('\\', '/')}` || pr
   await run();
   if (!once && !claimOnce) {
     const timer = setInterval(run, intervalMs);
-    timer.unref();
+    const stop = () => { clearInterval(timer); process.exit(0); };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
   }
 }

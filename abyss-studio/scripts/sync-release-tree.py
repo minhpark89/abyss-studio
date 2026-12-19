@@ -21,6 +21,7 @@ SYNC_DIRS = [
     "desktop",
     "public",
     "tests",
+    "services/muse-backend",
     "scripts/codex-hooks",
     "tools/profile-proxy",
 ]
@@ -54,6 +55,7 @@ RELEASE_SCRIPTS = [
     "install-fieldnotes-daily.ps1",
     "media_accel_probe.py",
     "muse-gateway.mjs",
+    "muse-vpn-bridge.mjs",
     "nvenc_vmaf_tuner.py",
     "published_media.py",
     "qa_funnel.py",
@@ -63,6 +65,7 @@ RELEASE_SCRIPTS = [
     "run-daily-autopilot.mjs",
     "scene_dag.py",
     "Setup-PC247-Node.ps1",
+    "setup-muse-vpn.ps1",
     "sync-release-tree.py",
     "universal-handoff.py",
     "update_app.py",

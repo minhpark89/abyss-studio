@@ -123,6 +123,9 @@ def analyze_voice(
     min_lra: float = 4.2,
     min_rate_cv: float = 0.09,
     min_pause_std_ms: float = 55.0,
+    max_true_peak: float = -1.0,
+    target_lufs: float | None = None,
+    lufs_tolerance: float = 0.8,
 ) -> dict:
     samples, sr = load_mono_24k(media_path)
     duration_s = round(len(samples) / sr, 2)
@@ -134,23 +137,41 @@ def analyze_voice(
     rate_cv = None
     pause_std_ms = None
     rms_spread_db = None
+    word_timestamps_count = None
     flat_beats = []
 
     if timing_path and timing_path.is_file():
         tdoc = json.loads(timing_path.read_text(encoding="utf-8-sig"))
         beats = tdoc.get("beats") or []
+        if isinstance(tdoc.get("word_timestamps"), list):
+            word_timestamps_count = len(tdoc["word_timestamps"])
         wps = []
         pauses = []
         rms_vals = []
+        prev_em = None
+        same_run = 0
         for b in beats:
             dur = float(b.get("duration_s") or 0)
-            words = int(b.get("words") or len(str(b.get("text") or "").split()))
+            w_val = b.get("words")
+            words = len(w_val) if isinstance(w_val, list) else int(w_val or len(str(b.get("text") or "").split()))
             if dur > 0.3 and words >= 2:
                 wps.append(words / dur)
             if "pause_after_ms" in b:
                 pauses.append(float(b["pause_after_ms"]))
             if "rms_db" in b:
                 rms_vals.append(float(b["rms_db"]))
+            em = b.get("emotion")
+            if em and em == prev_em:
+                same_run += 1
+                if same_run >= 3:
+                    flat_beats.append({"id": b.get("id"), "emotion": em, "start_s": b.get("start_s", 0.0)})
+            else:
+                same_run = 1
+                prev_em = em
+        if word_timestamps_count is None:
+            wt_sum = sum(len(b.get("word_timestamps") or []) for b in beats if isinstance(b.get("word_timestamps"), list))
+            if wt_sum > 0:
+                word_timestamps_count = wt_sum
         if len(wps) >= 3 and np.mean(wps) > 0:
             rate_cv = round(float(np.std(wps) / np.mean(wps)), 3)
         if len(pauses) >= 3:
@@ -207,12 +228,19 @@ def analyze_voice(
             "timestamp_s": 0.0,
             "message": f"Phát hiện {zero_runs} khoảng im lặng số chết tuyệt đối (>150ms), cần thay bằng room-tone + breath.",
         })
-    if ebur["true_peak_dbtp"] is not None and ebur["true_peak_dbtp"] > -0.8:
+    if ebur["true_peak_dbtp"] is not None and ebur["true_peak_dbtp"] > max_true_peak:
         defects.append({
             "tier": "tier1_local_audio",
             "code": "true_peak_clipping",
             "timestamp_s": 0.0,
-            "message": f"Âm lượng chạm đỉnh gây méo (True Peak={ebur['true_peak_dbtp']} dBTP > -0.8).",
+            "message": f"Âm lượng chạm đỉnh gây méo (True Peak={ebur['true_peak_dbtp']} dBTP > {max_true_peak}).",
+        })
+    if target_lufs is not None and ebur["integrated_lufs"] is not None and abs(ebur["integrated_lufs"] - target_lufs) > lufs_tolerance:
+        defects.append({
+            "tier": "tier1_local_audio",
+            "code": "integrated_lufs_out_of_range",
+            "timestamp_s": 0.0,
+            "message": f"Độ lớn tổng thể lệch chuẩn ({ebur['integrated_lufs']} LUFS vs mục tiêu {target_lufs} ± {lufs_tolerance} LUFS).",
         })
 
     # Composite Expressiveness Score (0-100)
@@ -239,12 +267,15 @@ def analyze_voice(
             "pause_std_ms": pause_std_ms,
             "rms_spread_db": rms_spread_db,
             "digital_zero_runs": zero_runs,
+            "word_timestamps_count": word_timestamps_count,
         },
         "thresholds": {
             "min_stsd": min_stsd,
             "min_lra": min_lra,
             "min_rate_cv": min_rate_cv,
             "min_pause_std_ms": min_pause_std_ms,
+            "max_true_peak": max_true_peak,
+            "target_lufs": target_lufs,
         },
         "defects": defects,
         "flat_beats": flat_beats,
@@ -258,8 +289,20 @@ def main():
     p.add_argument("--min-stsd", type=float, default=2.0)
     p.add_argument("--min-lra", type=float, default=4.2)
     p.add_argument("--min-rate-cv", type=float, default=0.09)
+    p.add_argument("--max-true-peak", type=float, default=-1.0)
+    p.add_argument("--target-lufs", type=float, default=None)
+    p.add_argument("--lufs-tolerance", type=float, default=0.8)
     args = p.parse_args()
-    out = analyze_voice(args.media, args.timing, min_stsd=args.min_stsd, min_lra=args.min_lra, min_rate_cv=args.min_rate_cv)
+    out = analyze_voice(
+        args.media,
+        args.timing,
+        min_stsd=args.min_stsd,
+        min_lra=args.min_lra,
+        min_rate_cv=args.min_rate_cv,
+        max_true_peak=args.max_true_peak,
+        target_lufs=args.target_lufs,
+        lufs_tolerance=args.lufs_tolerance,
+    )
     sys.stdout.write(json.dumps(out, ensure_ascii=False, indent=2) + "\n")
 
 

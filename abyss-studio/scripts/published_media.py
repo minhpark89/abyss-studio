@@ -167,8 +167,9 @@ def manage(root, slug, episode, video, confirm=None, verify=online):
         return old
     proof = verify(video, channel, duration)
     if not expected:
-        title = paths[0].parent / "title-en.txt"
-        if not title.is_file() or title.read_text(encoding="utf-8-sig").strip() != proof["title"]:
+        title_candidates = [paths[0].parent / n for n in ("title-en.txt", "title.en-US.txt", "title.txt")]
+        title = next((c for c in title_candidates if c.is_file()), None)
+        if not title or title.read_text(encoding="utf-8-sig").strip() != proof["title"]:
             raise ValueError("Chưa gắn ID và tựa công khai khác tựa gói giao.")
     files, stats = [], {}
     previous = {f["path"]: f for f in old["files"]} if old and old["status"] == "pending" else {}

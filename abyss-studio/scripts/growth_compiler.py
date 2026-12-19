@@ -20,9 +20,52 @@ DEFAULT_ARCHETYPES = (
     "dramatic-reaction",
 )
 
+WEATHER_ARCHETYPES = (
+    "storm-charcoal",
+    "radar-aerial-split",
+    "survival-blueprint",
+    "contrast-mystery",
+    "number-proof",
+)
+
+CHANNEL_ARCHETYPES = {
+    "weather-casebook": WEATHER_ARCHETYPES,
+}
+
 PRIMARY_YT_BY_SLUG = {
     "abyss-fieldnotes": "UC0HHGW2X_MPmuB8CQ_HzV_Q",
+    "weather-casebook": "UCrTkobPvAIWmyQMqqojUOnA",
 }
+
+SHORT_MAX_SECONDS = 65
+
+
+def classify_is_short(video: dict) -> bool:
+    """Classify a video as Short vs Long-form using duration_s <= 65, explicit flags, or #shorts cue."""
+    if isinstance(video.get("is_short"), bool):
+        return video["is_short"]
+    dur = video.get("duration_s")
+    if isinstance(dur, (int, float)) and dur > 0:
+        return dur <= SHORT_MAX_SECONDS
+    title = str(video.get("title") or "").lower()
+    ep = str(video.get("episode") or "").lower()
+    if "#shorts" in title or "#short" in title or "short" in ep:
+        return True
+    return False
+
+
+def summarize_pool(pool_videos: list[dict]) -> dict:
+    view_vals = [v["views"] for v in pool_videos if isinstance(v.get("views"), (int, float))]
+    median_views = round(statistics.median(view_vals), 1) if view_vals else 0.0
+    ranked = sorted(pool_videos, key=lambda v: v.get("views") or -1, reverse=True)
+    outliers = [v for v in ranked if median_views > 0 and (v.get("views") or 0) >= median_views * 1.8][:5]
+    laggards = [v for v in reversed(ranked) if median_views > 0 and (v.get("views") or 0) <= median_views * 0.6][:5]
+    return {
+        "count": len(pool_videos),
+        "median_views": median_views,
+        "outliers": outliers,
+        "underperformers": laggards,
+    }
 
 
 def now_iso():
@@ -85,9 +128,13 @@ def load_bandits(data_root: Path) -> dict:
     return doc
 
 
+def archetypes_for_channel(channel: str) -> tuple[str, ...]:
+    return CHANNEL_ARCHETYPES.get(channel, DEFAULT_ARCHETYPES)
+
+
 def ensure_channel_bandit(doc: dict, channel: str) -> dict:
     ch = doc["channels"].setdefault(channel, {})
-    for arch in DEFAULT_ARCHETYPES:
+    for arch in archetypes_for_channel(channel):
         ch.setdefault(arch, {"alpha": 1.0, "beta": 1.0, "trials": 0, "wins": 0, "avg_composite": 0.0, "clickbait_penalties": 0})
     return ch
 
@@ -136,8 +183,9 @@ def record_bandit_outcome(data_root: Path, payload: dict) -> dict:
     }
 
 
-def sample_bandit_recommendations(arms: dict, seed: int | None = None) -> dict:
+def sample_bandit_recommendations(arms: dict, seed: int | None = None, channel: str = "") -> dict:
     rng = random.Random(seed)
+    fallback_arm = archetypes_for_channel(channel)[0]
     ranked_mean = sorted(
         arms.items(),
         key=lambda kv: kv[1]["alpha"] / max(1e-6, kv[1]["alpha"] + kv[1]["beta"]),
@@ -149,8 +197,8 @@ def sample_bandit_recommendations(arms: dict, seed: int | None = None) -> dict:
         reverse=True,
     )
     return {
-        "exploit_best": ranked_mean[0][0] if ranked_mean else DEFAULT_ARCHETYPES[0],
-        "thompson_pick": sampled[0][0] if sampled else DEFAULT_ARCHETYPES[0],
+        "exploit_best": ranked_mean[0][0] if ranked_mean else fallback_arm,
+        "thompson_pick": sampled[0][0] if sampled else fallback_arm,
         "arms": {
             k: {
                 **v,
@@ -180,12 +228,17 @@ def collect_channel_videos(data_root: Path, channel: str) -> tuple[str | None, l
             v24 = ms.get("24", {}).get("views") if ms.get("24", {}).get("state") == "captured" else None
             v48 = ms.get("48", {}).get("views") if ms.get("48", {}).get("state") == "captured" else None
             v168 = ms.get("168", {}).get("views") if ms.get("168", {}).get("state") == "captured" else None
+            dur_raw = v.get("duration_s")
+            duration_s = round(float(dur_raw), 1) if isinstance(dur_raw, (int, float)) and dur_raw > 0 else None
+            is_short_raw = v.get("is_short") if isinstance(v.get("is_short"), bool) else (duration_s <= SHORT_MAX_SECONDS if duration_s is not None else None)
             videos.append({
                 "id": vid,
                 "episode": tr.get("episode") or v.get("episode") or "",
                 "title": v.get("title") or "",
                 "views": v.get("views"),
                 "published_at": v.get("publishedAt"),
+                "duration_s": duration_s,
+                "is_short": is_short_raw,
                 "m24": v24,
                 "m48": v48,
                 "m168": v168,
@@ -206,51 +259,88 @@ def collect_channel_videos(data_root: Path, channel: str) -> tuple[str | None, l
                 continue
             vid = row.get("videoId")
             impr, wctr = weighted_ctr(row.get("reachByDay"))
+            hist_dur = row.get("publicSeconds") or row.get("localSeconds") or row.get("duration_s")
+            hist_dur_val = round(float(hist_dur), 1) if isinstance(hist_dur, (int, float)) and hist_dur > 0 else None
             target = by_id.get(vid)
             if target is None:
-                target = {"id": vid, "episode": row.get("episode") or "", "title": row.get("title") or "", "views": row.get("views"), "published_at": row.get("publishedAt"), "m24": None, "m48": None, "m168": None}
+                target = {
+                    "id": vid,
+                    "episode": row.get("episode") or "",
+                    "title": row.get("title") or "",
+                    "views": row.get("views"),
+                    "published_at": row.get("publishedAt"),
+                    "duration_s": hist_dur_val,
+                    "is_short": (hist_dur_val <= SHORT_MAX_SECONDS) if hist_dur_val is not None else None,
+                    "m24": None,
+                    "m48": None,
+                    "m168": None,
+                }
                 videos.append(target)
                 by_id[vid] = target
+            else:
+                if target.get("duration_s") is None and hist_dur_val is not None:
+                    target["duration_s"] = hist_dur_val
+                if target.get("is_short") is None and target.get("duration_s") is not None:
+                    target["is_short"] = target["duration_s"] <= SHORT_MAX_SECONDS
             target["impressions"] = impr
             target["weighted_ctr"] = wctr
+
+    for v in videos:
+        v["is_short"] = classify_is_short(v)
+        v["pool"] = "shorts" if v["is_short"] else "long_form"
 
     return yt_id, videos
 
 
 def compile_channel(data_root: Path, channel: str, seed: int | None = None) -> dict:
     yt_id, videos = collect_channel_videos(data_root, channel)
-    view_vals = [v["views"] for v in videos if isinstance(v.get("views"), (int, float))]
-    median_views = round(statistics.median(view_vals), 1) if view_vals else 0.0
+    long_form_videos = [v for v in videos if not v.get("is_short")]
+    shorts_videos = [v for v in videos if v.get("is_short")]
 
-    ranked = sorted(videos, key=lambda v: v.get("views") or -1, reverse=True)
-    outliers = [v for v in ranked if median_views > 0 and (v.get("views") or 0) >= median_views * 1.8][:5]
-    laggards = [v for v in reversed(ranked) if median_views > 0 and (v.get("views") or 0) <= median_views * 0.6][:5]
+    lf_pool = summarize_pool(long_form_videos)
+    sh_pool = summarize_pool(shorts_videos)
+
+    # Top-level outliers, underperformers, median & GEPA rules come STRICTLY from long_form so Shorts NEVER pollute them!
+    median_views = lf_pool["median_views"]
+    outliers = lf_pool["outliers"]
+    laggards = lf_pool["underperformers"]
 
     bandits = load_bandits(data_root)
     arms = ensure_channel_bandit(bandits, channel)
-    bandit_rec = sample_bandit_recommendations(arms, seed=seed)
+    bandit_rec = sample_bandit_recommendations(arms, seed=seed, channel=channel)
 
-    # Build GEPA + TextGrad upstream prompt evolution directives
+    # Build GEPA + TextGrad upstream prompt evolution directives strictly from long-form pool
     directives = []
     if outliers:
         top = outliers[0]
         directives.append({
             "target_stage": "brief_hook",
-            "signal": f"Outlier '{top['title']}' đạt {top['views']} lượt xem (trung vị kênh: {median_views}).",
-            "mutation": "Giữ cấu trúc câu hỏi mở màn + bằng chứng thị giác sớm của tập outlier trong 30 giây đầu; tránh mở đề chậm.",
+            "pool": "long_form",
+            "signal": f"Outlier long-form '{top['title']}' đạt {top['views']} lượt xem (trung vị long-form: {median_views}).",
+            "mutation": "Giữ cấu trúc câu hỏi mở màn + bằng chứng thị giác sớm của tập outlier long-form trong 30 giây đầu; tránh mở đề chậm.",
         })
     if laggards:
         low = laggards[0]
         directives.append({
             "target_stage": "thumbnail_and_hook",
-            "signal": f"Tập '{low['title']}' chỉ đạt {low['views']} lượt xem (dưới 0.6x trung vị).",
+            "pool": "long_form",
+            "signal": f"Tập long-form '{low['title']}' chỉ đạt {low['views']} lượt xem (dưới 0.6x trung vị long-form).",
             "mutation": f"Thử nghiệm 3 biến thể Test & Compare dùng nhóm bao bì '{bandit_rec['thompson_pick']}', chấm theo Watch-Time Share × Retention 30s (cấm tối ưu CTR thuần).",
         })
     if not directives:
         directives.append({
             "target_stage": "brief_hook",
-            "signal": "Chưa đủ tập công khai để tách outlier/laggard.",
+            "pool": "long_form",
+            "signal": "Chưa đủ tập long-form công khai để tách outlier/laggard.",
             "mutation": f"Khởi đầu khám phá với nhóm bao bì '{bandit_rec['thompson_pick']}' và ghi đầy đủ mốc 24h/48h/168h.",
+        })
+    if sh_pool["count"] > 0:
+        sh_top = sh_pool["outliers"][0] if sh_pool["outliers"] else sorted(shorts_videos, key=lambda v: v.get("views") or 0, reverse=True)[0]
+        directives.append({
+            "target_stage": "shorts_funnel",
+            "pool": "shorts",
+            "signal": f"Short '{sh_top['title']}' đạt {sh_top.get('views')} lượt xem (pool Shorts tách riêng: {sh_pool['count']} video, trung vị {sh_pool['median_views']}).",
+            "mutation": "Gắn Related Video dẫn trực tiếp từ Companion Shorts sang tập long-form tương ứng; không trộn chỉ số Shorts vào quy tắc hook long-form.",
         })
 
     plan = {
@@ -258,9 +348,15 @@ def compile_channel(data_root: Path, channel: str, seed: int | None = None) -> d
         "channel": channel,
         "youtube_channel_id": yt_id,
         "public_videos_analyzed": len(videos),
+        "long_form_videos_analyzed": lf_pool["count"],
+        "shorts_videos_analyzed": sh_pool["count"],
         "median_views": median_views,
         "outliers": outliers,
         "underperformers": laggards,
+        "pools": {
+            "long_form": lf_pool,
+            "shorts": sh_pool,
+        },
         "packaging_bandit": bandit_rec,
         "gepa_pareto_directives": directives,
         "north_star_formula": "watch_time_share * retention_30s * avd_pct * qa_pass_rate",

@@ -18,17 +18,23 @@ const VALID_MODES = new Set(['manual', 'semi_auto', 'overnight_pilot']);
 
 const ENGINE_CHECKS = {
   'abyss-fieldnotes': {
-    label: 'Hybrid 3D/2D + Muse (Khoa học biển sâu US)',
+    label: 'Forensic 2.5D Canvas + Packaging Lab (Khoa học biển sâu US)',
     requiredRules: [
-      {id: 'full-bleed', regex: /full-bleed|x=-300/i, stage: 'scene_render', title: 'Khóa chuẩn 2D Full-Bleed x=-300..2220', rule: 'Bắt buộc kiểm full-bleed `x=-300..2220`, `y=1080..1300` sau biến đổi camera và không hở viền đen đáy trên mọi cảnh 2D.'},
+      {id: 'packaging-gate0', regex: /packaging_lab\.py/i, stage: 'packaging_gate0', title: 'Cổng Gate 0 Packaging Lab (5 Tiêu đề + 3 Bìa Test & Compare)', rule: 'Chạy `engine-fieldnotes/packaging_lab.py` trước mọi render: khóa 5 tiêu đề (`42–55` ký tự, trần `58`), 3 bìa Test & Compare (pHash `>=18/64`, WCAG `>=7:1` ở `160×90`) và Script Retention QA (cấm spoil trước `65%`).'},
+      {id: 'voice-v2-qa', regex: /voice_qa\.py/i, stage: 'media_and_voice', title: 'Cổng Voice Cảm Xúc v2 & Âm thanh -14.0 LUFS', rule: 'Chạy `scripts/voice_qa.py` đạt `>= 85/100`, `LRA 4.5–6.5 LU`, `-14.0 LUFS`, `TP <= -1.2 dBTP`, `0` digital-zero (nền hydrophone SciPy) và `0` hơi thở giả.'},
+      {id: 'full-bleed', regex: /full-bleed|x=-300/i, stage: 'scene_render', title: 'Khóa chuẩn 2D/2.5D Full-Bleed x=-300..2220', rule: 'Bắt buộc kiểm full-bleed `x=-300..2220`, `y=1080..1300` sau biến đổi camera, bảng màu tối forensic (`#02080E`/`#ECE5D1`/`#E50914`), 0% 3D nhựa và không hở viền đen đáy.'},
+      {id: 'verify-master', regex: /verify_master\.py/i, stage: 'qa_funnel', title: 'Cổng Verify Master 10-Gate (Direct RGBA-to-NVENC + Playback)', rule: 'Chạy `engine-fieldnotes/verify_master.py` kiểm đủ 10 cổng (stream spec, -14 LUFS, cadence <=5s, 0 đường dẫn ngoài, Copyright Firewall, contact sheet và phát thật Chromium 0 khung rớt).'},
       {id: 'en-us-gate', regex: /check-release-language/i, stage: 'qa_funnel', title: 'Cổng kiểm ngôn ngữ en-US bắt buộc', rule: 'Chạy `check-release-language.py` và kiểm khung hình thực để bảo đảm 100% en-US, không lọt chữ Việt.'},
     ],
   },
   'weather-casebook': {
-    label: 'Tài liệu Thời tiết Mỹ (WC · NOAA + Đối thủ)',
+    label: 'Weather 2.5D Hybrid Canvas + Packaging Lab (Tài liệu Thời tiết Mỹ WC)',
     requiredRules: [
-      {id: 'noaa-facts', regex: /noaa|nguồn|fact|dữ kiện/i, stage: 'brief_hook', title: 'Khóa kiểm chéo dữ liệu khí tượng NOAA', rule: 'Đối chiếu mọi mốc giờ, vận tốc gió và thương vong với hồ sơ NOAA/lưu trữ trước khi qua Gate 1.'},
-      {id: 'peer-delta', regex: /đối thủ|peer|outlier/i, stage: 'brief_hook', title: 'So góc khai thác với video đối thủ tăng nhanh', rule: 'So tiêu đề và góc mở màn 15s đầu với video đối thủ đang tăng mạnh nhất trên Daily Radar để tạo góc nhìn khác biệt.'},
+      {id: 'packaging-gate0', regex: /packaging_lab\.py/i, stage: 'packaging_gate0', title: 'Cổng Gate 0 Packaging Lab (5 Tiêu đề + 3 Bìa Test & Compare)', rule: 'Chạy `engine-weather/packaging_lab.py` trước mọi render: khóa 5 tiêu đề (`42–55` ký tự, trần `58`), 3 bìa Test & Compare (`storm-charcoal` / `radar-aerial-split` / `survival-blueprint`, pHash `>=18/64`, WCAG `>=7:1` ở `160×90`) và Script Retention QA (cấm spoil trước `65%`).'},
+      {id: 'voice-v2-qa', regex: /voice_qa\.py/i, stage: 'media_and_voice', title: 'Cổng Voice Cảm Xúc v2 & Âm thanh -14.0 LUFS', rule: 'Chạy `scripts/voice_qa.py` đạt `>= 85/100`, `LRA 4.5–6.5 LU`, `-14.0 LUFS`, `TP <= -1.2 dBTP`, `0` digital-zero và `0` hơi thở giả (dùng 5 hồ sơ cảm xúc khí tượng).'},
+      {id: 'hybrid-25d-muse-cap', regex: /(?:muse.*(?:<=|≤)\s*6|(?:<=|≤)\s*6\s*.*muse|doppler|usda|nist|weather-25d-canvas)/i, stage: 'scene_render', title: 'Khóa chuẩn Hybrid 2.5D Doppler/USDA/NIST & trần <= 6 take Muse', rule: 'Dựng bằng `weather-25d-canvas` kết hợp dữ liệu thực NOAA/NEXRAD Doppler, USDA NAIP, NIST/NCSTAR, USGS và giới hạn tối đa `<= 6` take Muse mỗi tập (không dùng nhãn AI trên góc hình từ WC004+).'},
+      {id: 'verify-master', regex: /verify_master\.py/i, stage: 'qa_funnel', title: 'Cổng Verify Master 10-Gate (Direct RGBA-to-NVENC + Playback)', rule: 'Chạy `engine-weather/verify_master.py` kiểm đủ 10 cổng (stream spec, -14.0 LUFS, cadence, 0 đường dẫn ngoài, Copyright Firewall, contact sheet và phát thật Chromium 0 khung rớt).'},
+      {id: 'en-us-gate', regex: /check-release-language/i, stage: 'qa_funnel', title: 'Cổng kiểm ngôn ngữ en-US bắt buộc', rule: 'Chạy `check-release-language.py` và kiểm khung hình thực để bảo đảm 100% en-US, không lọt chữ Việt hay nhãn mã tập/AI.'},
     ],
   },
   'second-bell': {
@@ -50,6 +56,16 @@ const ENGINE_CHECKS = {
     requiredRules: [
       {id: 'roblox-ci', regex: /roblox_headless_ci/i, stage: 'qa_funnel', title: 'Chạy Roblox Headless CI trước mỗi lượt render', rule: 'Chạy `python -X utf8 abyss-studio/scripts/roblox_headless_ci.py` (CPU <1s) kiểm cân bằng Lua/JSON trước khi mở Roblox Studio.'},
       {id: 'cas-handoff', regex: /universal-handoff|CAS/i, stage: 'qa_funnel', title: 'Bàn giao bản duyệt qua SHA-256 CAS thay ZIP', rule: 'Đẩy bản duyệt từ PC 24/7 qua `universal-handoff.py push` để Laptop kéo bản review nhẹ tức thì qua Tailscale.'},
+    ],
+  },
+  'drama-action': {
+    label: 'Neo-Noir 2.5D Action Thriller + Packaging Lab (Drama & Action DA)',
+    requiredRules: [
+      {id: 'packaging-gate0', regex: /packaging_lab\.py/i, stage: 'packaging_gate0', title: 'Cổng Gate 0 Packaging Lab (5 Tiêu đề <=55ch + 3 Bìa Noir Test & Compare)', rule: 'Chạy `engine-drama/packaging_lab.py` trước mọi render: khóa 5 tiêu đề (`42–55` ký tự, trần `58`), 3 bìa Test & Compare (`noir-crimson` / `cctv-split` / `tactical-blueprint`, 0 hộp chữ, pHash `>=18/64`, WCAG `>=7:1` ở `160×90`) và Script Retention QA (cấm spoil trước `65%`).'},
+      {id: 'voice-v2-qa', regex: /voice_qa\.py/i, stage: 'media_and_voice', title: 'Cổng Voice Cảm Xúc v2 & Âm thanh -14.0 LUFS', rule: 'Chạy `scripts/voice_qa.py` đạt `>= 85/100`, `LRA 4.5–6.5 LU`, `-14.0 LUFS`, `TP <= -1.2 dBTP`, `0` digital-zero và `0` hơi thở giả (5 hồ sơ cảm xúc thriller/action + 6 SFX SciPy khóa khung `0.00ms`).'},
+      {id: 'hybrid-25d-muse-cap', regex: /(?:muse.*(?:<=|≤)\s*6|(?:<=|≤)\s*6\s*.*muse|drama-25d-canvas|noir_panel_25d)/i, stage: 'scene_render', title: 'Khóa chuẩn Hybrid Neo-Noir 2.5D & trần <= 6 Hero Muse Takes', rule: 'Dựng bằng `drama-25d-canvas` kết hợp 8 nguyên thủy Neo-Noir 2.5D, giới hạn cứng `<= 6` take Muse gốc mới/tập (tự fallback 2.5D khi Muse offline) và 0 nhãn AI/mã tập trên khung hình.'},
+      {id: 'verify-master', regex: /verify_master\.py/i, stage: 'qa_funnel', title: 'Cổng Verify Master 10-Gate (Direct RGBA-to-NVENC + Playback)', rule: 'Chạy `engine-drama/verify_master.py` kiểm đủ 10 cổng (stream spec, -14.0 LUFS, cadence <=5s, 0 đường dẫn ngoài, Copyright Firewall, End-Screen `#050608` nửa phải sạch và phát thật Chromium 0 khung rớt).'},
+      {id: 'en-us-gate', regex: /check-release-language/i, stage: 'qa_funnel', title: 'Cổng kiểm ngôn ngữ en-US bắt buộc', rule: 'Chạy `check-release-language.py` và kiểm khung hình thực để bảo đảm 100% en-US, không lọt chữ Việt hay mã tập `DA01`/nhãn AI.'},
     ],
   },
 };
@@ -402,7 +418,7 @@ export function createChannelAutopilot({
       const boardCh = (boardDoc.channels || []).find(c => (c.name || '').trim().toLowerCase() === chNameLow);
       const openTasks = boardCh ? (boardDoc.tasks || []).filter(t => t.channelId === boardCh.id && t.stage !== 'done').length : 0;
 
-      const ytId = cp.youtube_channel_id || links[slug] || (slug === 'abyss-fieldnotes' ? 'UC0HHGW2X_MPmuB8CQ_HzV_Q' : null);
+      const ytId = cp.youtube_channel_id || links[slug] || (slug === 'abyss-fieldnotes' ? 'UC0HHGW2X_MPmuB8CQ_HzV_Q' : (slug === 'weather-casebook' ? 'UCrTkobPvAIWmyQMqqojUOnA' : null));
       const ytAuth = Boolean(ytId && ytAll.some(y => y.id === ytId && y.authorized));
       const obs = ytId ? (readJSON(path.join(baseData, 'channel-observations', `${ytId}.json`), {}) || {}) : {};
       const publicVideos = (obs.videos || []).filter(v => v.status === 'public').length;

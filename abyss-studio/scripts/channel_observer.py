@@ -1,6 +1,7 @@
 """Read each channel's upload inventory and keep the last successful local observation."""
 import json
 import msvcrt
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from importlib import import_module
@@ -12,6 +13,22 @@ from youtube_account import CHANNEL, DATA_URL, GoogleError, access_token, atomic
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data'
 OUT = DATA / 'channel-observations'
+SHORT_MAX_SECONDS = 65
+ISO_DURATION_RE = re.compile(r'^P(?:(?P<days>\d+)D)?(?:T(?:(?P<hours>\d+)H)?(?:(?P<minutes>\d+)M)?(?:(?P<seconds>\d+)S)?)?$')
+
+
+def parse_iso8601_duration(value):
+    """Parse YouTube ISO-8601 contentDetails.duration (e.g. 'PT58S', 'PT9M18S') into whole seconds."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    m = ISO_DURATION_RE.match(value.strip())
+    if not m or not any(m.group(k) for k in ('days', 'hours', 'minutes', 'seconds')):
+        return None
+    days = int(m.group('days') or 0)
+    hours = int(m.group('hours') or 0)
+    minutes = int(m.group('minutes') or 0)
+    seconds = int(m.group('seconds') or 0)
+    return days * 86400 + hours * 3600 + minutes * 60 + seconds
 
 def read(file, default):
     return json.loads(file.read_text(encoding='utf-8-sig')) if file.exists() else default
@@ -26,7 +43,7 @@ def api_inventory(token, channel):
     ids = list(dict.fromkeys(e['contentDetails']['videoId'] for e in entries))
     rows = []
     for start in range(0,len(ids),50):
-        query = urlencode(dict(part='snippet,status,statistics', id=','.join(ids[start:start+50])))
+        query = urlencode(dict(part='snippet,status,statistics,contentDetails', id=','.join(ids[start:start+50])))
         for v in http(DATA_URL+'videos?'+query,token=token)['items']:
             snippet, status = v['snippet'], v['status']
             if snippet['channelId'] != channel:
@@ -34,9 +51,12 @@ def api_inventory(token, channel):
             privacy = status['privacyStatus']
             scheduled = status.get('publishAt') if privacy=='private' else None
             views = v.get('statistics',{}).get('viewCount')
+            duration_s = parse_iso8601_duration(v.get('contentDetails',{}).get('duration'))
+            is_short = (duration_s <= SHORT_MAX_SECONDS) if duration_s is not None else None
             rows.append(dict(id=v['id'],title=snippet['title'],status='scheduled' if scheduled else privacy,
                              publishedAt=snippet['publishedAt'] if privacy=='public' else None,
-                             scheduledAt=scheduled,views=int(views) if views is not None else None))
+                             scheduledAt=scheduled,views=int(views) if views is not None else None,
+                             duration_s=duration_s,is_short=is_short))
     return dict(source='api',videos=rows,statistics=own['statistics'])
 
 def public_inventory(channel):
@@ -123,6 +143,14 @@ def observe(channel):
             try:
                 token=access_token(channel)
                 inventory=api_inventory(token,channel) if token else public_inventory(channel)
+                prev_by_id={v.get('id'):v for v in (last.get('videos') or []) if isinstance(v,dict) and v.get('id')}
+                for row in inventory.get('videos') or []:
+                    prev=prev_by_id.get(row.get('id'))
+                    if prev:
+                        if row.get('duration_s') is None and prev.get('duration_s') is not None:
+                            row['duration_s']=prev['duration_s']
+                        if row.get('is_short') is None and prev.get('is_short') is not None:
+                            row['is_short']=prev['is_short']
                 episodes=read(ROOT/'production/state.json',{}).get('episodes',[]) if channel==CHANNEL else []
                 progress=reconcile(last,inventory,now,episodes)
                 doc=dict(inventory,**progress,at=now,error=None)

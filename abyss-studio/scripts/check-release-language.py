@@ -12,16 +12,58 @@ import fieldnotes_editorial as editorial
 from fieldnotes_visual import release_visual,caption_mode
 from fieldnotes_sound import verify_master_mix
 
+EPISODE_CODE_RE = re.compile(r"^(?:D\d{3,}|S\d{2}E\d{2}|WC\d{3,}|DA\d{2,})$")
+TARGET_MASTER_LUFS = -14.0
+BUNDLED_FFPROBE = root / "tools/ffmpeg-nvenc" / ("ffprobe.exe" if os.name == "nt" else "ffprobe")
+
 # Apply these patterns to display text only. Shot IDs, file names, receipt
 # IDs, archival citations and private review pages are legitimate metadata.
 tracking_label = re.compile(
-    r"\babyss\s+fieldnotes\s*(?:[/|·:#–—-]\s*)+(?:ep(?:isode)?[. ]*)?d?\s*\d+\b"
+    r"\babyss\s+fieldnotes\s*(?:[/|·:#–—-]\s*)+(?:ep(?:isode)?[. ]*)?(?:d?\s*\d+|s\d{2}e\d{2})\b"
+    r"|\bweather\s+casebook\s*(?:[/|·:#–—-]\s*)+(?:ep(?:isode)?[. ]*)?wc\s*\d+\b"
+    r"|\bdrama\s*(?:&|and)\s*action\s+lab\s*(?:[/|·:#–—-]\s*)+(?:ep(?:isode)?[. ]*)?da\s*\d+\b"
     r"|\bnoaa\s*[/|·:#–—-]\s*dive\s*#?\s*\d+\b"
     r"|(?:^|[/|·:–—])\s*dive\s*#?\s*0*\d+\s*$"
-    r"|(?:^|[/|·:–—])\s*d\d{3,4}\s*(?:$|[/|·:–—])"
-    r"|\bmuse\s*(?:[/|·:–—-]\s*)?reconstruction\b",
+    r"|(?:^|[/|·:–—])\s*(?:d\d{3,4}|s\d{2}e\d{2}|wc\d{3,4}|da\d{2,4})\s*(?:$|[/|·:–—])"
+    r"|\b(?:wc\d{3,4}|da\d{2,4})\b"
+    r"|\bmuse\s*(?:[/|·:–—-]\s*)?reconstruction\b"
+    r"|\bai(?:\s+|\s*[/|·:–—-]\s*)reconstruction\b",
     re.IGNORECASE,
 )
+
+
+def _infer_engine(directory: Path, episode_code: str, gate0: dict | None = None) -> str:
+    if isinstance(gate0, dict):
+        eng = gate0.get("engine") or (gate0.get("meta") or {}).get("engine")
+        if isinstance(eng, str) and eng.strip():
+            return eng.strip()
+    for cand in (
+        directory / "manifest.json",
+        directory.parent / "manifest.json",
+        directory.parent / "timeline.json",
+        directory / "timeline.json",
+        directory.parent / "episode.json",
+    ):
+        if not cand.is_file():
+            continue
+        try:
+            doc = json.loads(cand.read_text("utf-8-sig"))
+        except Exception:
+            continue
+        if isinstance(doc, dict):
+            eng = (
+                doc.get("engine")
+                or (doc.get("meta") or {}).get("engine")
+                or doc.get("visual_profile")
+                or doc.get("profile")
+            )
+            if isinstance(eng, str) and eng.strip():
+                return eng.strip()
+    if episode_code.startswith("WC"):
+        return "weather-25d-canvas"
+    if episode_code.startswith("DA"):
+        return "drama-25d-canvas"
+    return "fieldnotes-25d-canvas"
 
 def check_display_text(value, source):
     plain = re.sub(r"\{[^{}]*\}", "", value)
@@ -66,10 +108,134 @@ def check_overlay_cues(delivery):
     return {"timeline_titles": titles, "ass_tracks": tracks,
             "encoded_frame_review": "Inspect both upper corners at shot changes, including code-rendered opening titles."}
 
+def check_fieldnotes_companion(directory, movie, picture, episode):
+    """Verify the native sidecar, audio and motion receipts from run_episode --stage short."""
+    build = directory.parent
+    timeline = editorial.load(directory / "timeline.json")
+    meta = episode["meta"]
+    companion = next((s for s in episode["companion_shorts"]
+                      if movie.stem == meta["slug"] + "-" + s["id"]), None)
+    if (not companion or timeline.get("format") != "short" or timeline.get("language") != "en-US"
+            or timeline["episode_id"] != meta["episode_id"] or timeline["video"] != movie.name
+            or timeline["title"] != companion["title"]):
+        raise ValueError("Companion does not match the episode manifest")
+    duration = float(picture["duration"])
+    frames = int(picture["nb_frames"])
+    if ((picture["width"], picture["height"]) != (1080, 1920)
+            or Fraction(picture["avg_frame_rate"]) != 24 or frames != timeline["frames"]
+            or not 28 <= duration <= 35 or abs(duration - companion["target_duration_s"]) > .05):
+        raise ValueError("Unexpected companion dimensions, cadence or duration")
+    qa = build / "qa"
+    verdict = editorial.load(qa / "verify-report.json")
+    playback = editorial.load(qa / "playback.json")
+    render = editorial.load(qa / "render-stats.json")
+    sha = editorial.digest(movie)
+    if (not verdict["passed"] or verdict["sha256"] != sha or render["output_sha256"] != sha
+            or {g["gate"] for g in verdict["gates"] if g["passed"]} != set(range(1, 11))
+            or not editorial.load(qa / "packaging-gate0.json")["passed"]
+            or not playback["passed"] or playback["total_dropped_frames"]
+            or playback["full_1x"]["total_frames"] != frames or render["intermediate_jpegs_written"]):
+        raise ValueError("Incomplete or mismatched companion render and playback evidence")
+    shots = timeline["shots"]
+    beats = companion.get("beats") or []
+    if not beats:
+        by_id = {b["id"]: b for b in episode["beats"]}
+        beats = [by_id[key] for key in companion["beat_ids"]]
+    if (len(shots) < 3 or shots[0]["frame"] != 0 or shots[-1]["end"] != frames
+            or not shots[-1]["visual_params"].get("related_video")
+            or "related video" not in shots[-1]["text"].lower()):
+        raise ValueError("Missing companion opening, explanation or Related Video invitation")
+    cursor = 0
+    for shot, beat in zip(shots, beats, strict=True):
+        if (shot["beat_id"] != beat["id"] or shot["text"] != beat["text"]
+                or shot["frame"] != cursor or shot["end"] <= cursor
+                or shot["visual_type"] != beat["visual_type"] or shot["asset_ref"] != beat["asset_ref"]):
+            raise ValueError("Companion edit differs from the episode")
+        cursor = shot["end"]
+        check_display_text(shot["chapter_label"], shot["beat_id"])
+        check_display_text((shot.get("kinetic") or {}).get("text", ""), shot["beat_id"])
+    script = " ".join(b["text"] for b in beats).split()
+    if (directory / "script_vo.txt").read_text("utf-8-sig").split() != script:
+        raise ValueError("Companion script changed after production")
+    for field, header in (("captions_srt", 2), ("captions_vtt", 1)):
+        track = (directory / timeline[field]).read_text("utf-8-sig").strip()
+        blocks = re.split(r"\n\s*\n", track.removeprefix("WEBVTT").strip())
+        words = " ".join(" ".join(b.splitlines()[header:]) for b in blocks)
+        if words.split() != script or len(blocks) != playback["full_1x"]["cues_seen"]:
+            raise ValueError("Caption track differs from the companion narration or playback")
+    editorial.check_public(timeline["title"])
+    voice = editorial.load(qa / "voice-qa.json")
+    mix = editorial.load(qa / "audio-mix.json")
+    if (not voice["passed"] or voice["expressiveness_score"] < 85
+            or abs(mix["mix_lufs"] + 14) > .5 or mix["mix_tp_dbtp"] > -1.2):
+        raise ValueError("Companion voice or mix outside the Fieldnotes targets")
+    audio = verify_master_mix(movie, build / "work" / "voice" / "mix_master.wav")
+    return {"format": "short", "engine": meta["engine"], "caption_cues": len(blocks),
+            "shots": len(shots), "encoded_mix_check": audio, "sha256": sha}
+
+
+def check_v25d_companion(directory, movie, picture, episode):
+    """Verify Weather / Drama 2.5D Canvas Companion Short receipts (pre- and post-verify_master)."""
+    build = directory.parent
+    timeline = editorial.load(directory / "timeline.json")
+    meta = episode["meta"]
+    companion = next((s for s in episode.get("companion_shorts", [])
+                      if movie.stem == meta["slug"] + "-" + s["id"]), None)
+    if (not companion or timeline.get("format") != "short" or timeline.get("language") != "en-US"
+            or timeline["episode_id"] != meta["episode_id"] or timeline["video"] != movie.name):
+        raise ValueError("Companion short does not match episode manifest")
+    duration = float(picture["duration"])
+    frames = int(picture["nb_frames"])
+    if ((picture["width"], picture["height"]) != (1080, 1920)
+            or Fraction(picture["avg_frame_rate"]) != 24 or frames != timeline["frames"]
+            or not 18 <= duration <= 60):
+        raise ValueError("Unexpected companion dimensions, cadence or duration")
+    qa = build / "qa"
+    render = editorial.load(qa / "render-stats.json")
+    sha = editorial.digest(movie)
+    if render.get("output_sha256") != sha or render.get("intermediate_jpegs_written"):
+        raise ValueError("Companion render SHA or zero-JPEG pipe mismatch")
+    shots = timeline["shots"]
+    beats = companion.get("beats") or []
+    if not beats:
+        by_id = {b["id"]: b for b in episode["beats"]}
+        beats = [by_id[key] for key in companion.get("beat_ids", []) if key in by_id]
+    if len(shots) < 3 or shots[0]["frame"] != 0 or shots[-1]["end"] != frames:
+        raise ValueError("Companion shots do not cover full frame span")
+    for shot in shots:
+        check_display_text(shot.get("chapter_label") or "", shot["beat_id"])
+        check_display_text((shot.get("kinetic") or {}).get("text", ""), shot["beat_id"])
+    editorial.check_public(timeline.get("title") or companion.get("title") or "")
+    for field in ("captions_srt", "captions_vtt"):
+        track = (directory / timeline[field]).read_text("utf-8-sig").strip()
+        if not track:
+            raise ValueError(f"Empty companion caption track: {field}")
+        editorial.check_public(track)
+    voice = editorial.load(qa / "voice-qa.json")
+    mix = editorial.load(qa / "audio-mix.json")
+    if (not voice.get("passed") or int(voice.get("expressiveness_score") or 0) < 85
+            or abs(float(mix.get("mix_lufs", 0)) + 14.0) > 0.6 or float(mix.get("mix_tp_dbtp", 0)) > -0.9):
+        raise ValueError("Companion voice or mix outside targets")
+    audio = verify_master_mix(movie, build / "work" / "voice" / "mix_master.wav")
+    return {"format": "short", "engine": meta["engine"], "shots": len(shots),
+            "encoded_mix_check": audio, "sha256": sha}
+
+
 def growth_review(directory, movie, info):
     sidecar=movie.with_suffix(".short.json")
     if sidecar.is_file() or re.search(r"(?:^|[-_])short(?:s|[-_.]|$)",movie.stem,re.I):
         picture=next(s for s in info['streams'] if s['codec_type']=='video')
+        # Canvas companions use en-US sidecars and frame-addressed engine receipts.
+        manifest = directory.parent / "episode.json"
+        if not sidecar.is_file() and manifest.is_file():
+            episode = editorial.load(manifest)
+            meta = episode.get("meta", {})
+            if meta.get("channel") == "abyss-fieldnotes" and meta.get("engine") == "fieldnotes-25d-canvas":
+                caption_mode(picture["width"], picture["height"], False)
+                return check_fieldnotes_companion(directory, movie, picture, episode)
+            if meta.get("engine") in ("weather-25d-canvas", "drama-25d-canvas"):
+                caption_mode(picture["width"], picture["height"], False)
+                return check_v25d_companion(directory, movie, picture, episode)
         caption_mode(picture['width'],picture['height'],True)
         record=editorial.load(sidecar)
         receipt_path=directory/record["mix_receipt"]
@@ -112,13 +278,39 @@ def growth_review(directory, movie, info):
     if not movie.resolve().is_relative_to(episode_root):
         return None
     parts = movie.resolve().relative_to(episode_root).parts
-    if not re.fullmatch(r"D\d{3,}", parts[0]):
+    if not EPISODE_CODE_RE.fullmatch(parts[0]):
         return None
-    if int(parts[0][1:]) < 12 or re.search(r"opening|preview|preflight|sample|short|proof", movie.stem, re.I):
+    if (
+        (parts[0].startswith("D") and int(parts[0][1:]) < 12)
+        or (parts[0].startswith("WC") and int(parts[0][2:]) < 10)
+        or re.search(r"opening|preview|preflight|sample|short|proof|anchor", movie.stem, re.I)
+    ):
         return None
     if movie.stem != parts[0] and not any(re.search(r"full|final", p, re.I) for p in parts[1:]):
         return None
-    review = editorial.load(directory.parent / "growth-review.json")
+    review_path = directory.parent / "growth-review.json"
+    gate0_path = next(
+        (
+            p
+            for p in (
+                directory.parent / "packaging-gate0.json",
+                directory.parent / "qa" / "packaging-gate0.json",
+            )
+            if p.is_file()
+        ),
+        None,
+    )
+    if not review_path.is_file() and gate0_path is not None:
+        gate0 = editorial.load(gate0_path)
+        if not gate0.get("passed"):
+            raise ValueError("Packaging Gate 0 (packaging-gate0.json) did not pass")
+        return {
+            "episode": parts[0],
+            "engine": _infer_engine(directory, parts[0], gate0),
+            "gate0_passed": True,
+            "target_lufs": TARGET_MASTER_LUFS,
+        }
+    review = editorial.load(review_path)
     if review["episode"] != parts[0]:
         raise ValueError("Growth review belongs to another episode")
     editorial.packaging(review)
@@ -168,12 +360,12 @@ def check(directory,probe):
     release_visual(directory,p,next(s for s in info['streams'] if s['codec_type']=='video'))
    trial=growth_review(directory,p,info)
    if trial:growth[p.name]=trial
-  if p.name in ['YOUTUBE_UPLOAD.md','description-en.txt','metadata.json','review.html'] and (re.search(r'Vietnamese|D\d{3}-vi\.|srclang\s*=\s*["\']vi',p.read_text('utf8'),re.I) or vi.search(p.read_text('utf8'))):raise ValueError(f'Unexpected publication language in {p.name}')
- result=dict(market=policy['audience_market'],language='en-US',streams=tracks,sidecars=sorted(sidecars),
+  if p.name in ['YOUTUBE_UPLOAD.md','description-en.txt','metadata.json','review.html'] and (re.search(r'Vietnamese|(?:D\d{3,}|S\d{2}E\d{2}|WC\d{3,}|DA\d{2,})-vi\.|srclang\s*=\s*["\']vi',p.read_text('utf8'),re.I) or vi.search(p.read_text('utf8'))):raise ValueError(f'Unexpected publication language in {p.name}')
+ result=dict(market=policy['audience_market'],language='en-US',target_lufs=TARGET_MASTER_LUFS,streams=tracks,sidecars=sorted(sidecars),
              viewer_titles=check_overlay_cues(directory))
  if growth:result["growth_review"]=growth
  return result
 if __name__=='__main__':
  parser=argparse.ArgumentParser();parser.add_argument('directory',type=Path);parser.add_argument('--ffprobe',type=Path);args=parser.parse_args()
- probe=args.ffprobe or os.environ.get('FFPROBE_PATH') or shutil.which('ffprobe') or Path(os.environ.get('VIRAL_RESEARCH_ROOT','E:/DROPSHIP/SHARE LAPTOP/VIRAL RESEARCH'))/'repo/bin/ffprobe.exe'
+ probe=args.ffprobe or os.environ.get('FFPROBE_PATH') or (BUNDLED_FFPROBE if BUNDLED_FFPROBE.is_file() else None) or shutil.which('ffprobe') or BUNDLED_FFPROBE
  print(json.dumps(check(args.directory,probe),indent=2))
