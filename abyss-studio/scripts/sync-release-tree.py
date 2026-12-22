@@ -12,6 +12,8 @@ GH_STUDIO = GH_ROOT / "abyss-studio"
 
 SYNC_ROOT_FILES = [
     "native-server.js",
+    "abyss.cmd",
+    "abyss.ps1",
     "Open-Channel.ps1",
     "Open-Muse-API.ps1",
 ]
@@ -27,6 +29,7 @@ SYNC_DIRS = [
 ]
 RELEASE_SCRIPTS = [
     "abyss-batch.mjs",
+    "abyss-cli.mjs",
     "audit-english-asr.py",
     "autodream_memory.py",
     "autoresearch_loop.py",
@@ -50,6 +53,7 @@ RELEASE_SCRIPTS = [
     "growth_compiler.py",
     "hashline-edit.mjs",
     "install-daily-autopilot.ps1",
+    "install-node-scheduler.ps1",
     "Install-SeaweedFS.ps1",
     "install-channel-observer.ps1",
     "install-fieldnotes-daily.ps1",

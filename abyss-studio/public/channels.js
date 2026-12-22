@@ -1,4 +1,7 @@
 import {mountCompetitors} from './competitors.js';
+const {mountChannelManagerUI}=await import('./channel-manager-ui.js').catch(()=>({
+ mountChannelManagerUI:()=>null
+}));
 const $=s=>document.querySelector(s);
 const panel=$('#panel-channels'),dialog=$('#channel-edit');
 const stages={todo:'Cần làm',doing:'Đang làm',review:'Chờ duyệt',done:'Hoàn thành'};
@@ -10,7 +13,7 @@ const fold=v=>String(v).toLocaleLowerCase('vi').normalize('NFD').replace(/\p{M}/
 const options=(map,selected)=>Object.entries(map).map(([v,l])=>`<option value="${esc(v)}" ${v===selected?'selected':''}>${esc(l)}</option>`).join('');
 const query=new URLSearchParams(location.search);
 let selected=query.has('workspace')?'workspace:'+query.get('workspace'):query.get('board')||sessionStorage.getItem('abyss:board:channel')||'all';
-let board=null,catalog=[],catalogAt=0,editing=null,epoch=0;
+let board=null,catalog=[],archivedWorkspaces=[],catalogAt=0,editing=null,epoch=0;
 let layout=localStorage.getItem('abyss:board:layout')==='list'?'list':'kanban';
 let lastShelf='';
 const covers=new Set(['abyss-fieldnotes','pip-and-plunk','robolox','second-bell','weather-casebook']);
@@ -18,6 +21,20 @@ const legacyBriefs=new Map();
 const glyph=name=>`<svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#${name}"></use></svg>`;
 sessionStorage.setItem('abyss:board:channel',selected);
 const drawRivals=mountCompetitors({esc,get:()=>({board,selected}),accept:b=>{++epoch;board=b;draw()},reload:load,newTask:draft=>edit('task',null,'todo',draft)});
+const channelMgrUI=mountChannelManagerUI?mountChannelManagerUI({
+ onChanged:async(nextActive=null,retiredId=null)=>{
+  catalogAt=0;
+  if(retiredId && (selected===retiredId || selected==='workspace:'+retiredId || currentMonitor()?.id===retiredId)){
+   selected=nextActive?'workspace:'+nextActive:'all';
+   sessionStorage.setItem('abyss:board:channel',selected);
+  }
+  await load();
+ },
+ onSwitchChannel:slug=>{
+  if(slug){selectChannel('workspace:'+slug);load();}
+ },
+ onNotify:(msg)=>{$('#board-message').textContent=msg||'';},
+}):null;
 function selectChannel(id){
  selected=id;sessionStorage.setItem('abyss:board:channel',id);
  const url=new URL(location.href);
@@ -28,26 +45,33 @@ function selectChannel(id){
  $('#board-query').value='';$('#board-priority').value='';
  $('#board-history').open=false;$('#board-research').open=false;draw();
 }
+function matchWorkspaceForBoard(ch){
+ return catalog.find(c=>c.boardId===ch.id || (ch.slug && c.slug===ch.slug) || c.title===ch.name || c.localName===ch.name);
+}
 function channelTile({id,workspace,name,color,count}){
- const initials=name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
+ const displayTitle=workspace?.title||name;
+ const initials=displayTitle.trim().split(/\s+/).filter(w=>/[\p{L}\p{N}]/u.test(w)).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
  const art=covers.has(workspace?.id)
    ? `<svg class="cover-art" viewBox="0 0 400 164" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="/ui-icons.svg#cover-${workspace.id}"></use></svg>`
    : `<span class="cover-initials" aria-hidden="true">${esc(initials)}</span>`;
- const info=count===null?'Hồ sơ sản xuất':count+' việc đang mở';
+ const info=count===null?'Hồ sơ sản xuất':count+' việc mở';
  const episode=workspace?.checkpoint?.episode;
- return `<button type="button" class="channel-tile" data-channel="${esc(id)}" data-color="${esc(color||'sea')}" aria-pressed="${id===selected}">
+ const cadence=workspace?.scheduleSummary?.enabled?workspace.scheduleSummary.cadenceLabel:'';
+ const slugNote=workspace?.slug && workspace.slug!==displayTitle.toLowerCase()?workspace.slug:'';
+ return `<button type="button" class="channel-tile" data-channel="${esc(id)}" data-color="${esc(color||workspace?.color||'sea')}" aria-pressed="${id===selected}">
   <span class="tile-art">${art}<span class="tile-check">${glyph('check')}</span></span>
-  <span class="tile-body"><strong>${esc(workspace?.title||name)}</strong><small>${episode?esc(episode)+' · ':''}${esc(info)}</small></span>
+  <span class="tile-body"><strong>${esc(displayTitle)}</strong><small>${episode?esc(episode)+' · ':''}${esc(info)}${slugNote?' · '+esc(slugNote):''}</small>${cadence?`<small style="color:var(--accent-teal)">${esc(cadence)}</small>`:''}</span>
  </button>`;
 }
 function renderPortfolio(unlinked){
  const open=new Map();
  for(const task of board.tasks)if(task.stage!=='done')open.set(task.channelId,(open.get(task.channelId)||0)+1);
- const entries=board.channels.map(ch=>{
-   const workspace=catalog.find(c=>c.boardId===ch.id || c.title===ch.name);
-   return {id:ch.id,workspace,name:ch.name,color:ch.color,count:open.get(ch.id)||0};
+ const activeBoardChannels=board.channels.filter(ch=>!ch.archived);
+ const entries=activeBoardChannels.map(ch=>{
+   const workspace=matchWorkspaceForBoard(ch);
+   return {id:ch.id,workspace,name:ch.youtubeTitle||ch.name,color:ch.color,count:open.get(ch.id)||0};
  });
- for(const workspace of unlinked)entries.push({id:'workspace:'+workspace.id,workspace,name:workspace.title,count:null});
+ for(const workspace of unlinked)entries.push({id:'workspace:'+workspace.id,workspace,name:workspace.title,color:workspace.color,count:null});
  const shelf=$('#channel-shelf'),html=entries.map(channelTile).join('');
  if(lastShelf!==html){
    const focus=shelf.contains(document.activeElement)?document.activeElement.dataset.channel:null;
@@ -57,7 +81,13 @@ function renderPortfolio(unlinked){
  $('#portfolio-count').textContent=entries.length;
  $('.scope-all').setAttribute('aria-pressed',String(selected==='all'));
  const openCount=board.tasks.filter(t=>t.stage!=='done').length;
- $('#channel-summary').textContent=entries.length+' kênh · '+openCount+' công việc đang mở';
+ $('#channel-summary').textContent=entries.length+' kênh đang chạy · '+openCount+' công việc đang mở'+(archivedWorkspaces.length?' · '+archivedWorkspaces.length+' lưu trữ':'');
+ const archBox=$('#board-archived-channels'),archList=$('#board-archived-list'),archSum=$('#board-archived-summary');
+ if(archBox && archList){
+   archBox.hidden=archivedWorkspaces.length===0;
+   if(archSum)archSum.textContent=`Kênh đã lưu trữ (${archivedWorkspaces.length}) — dữ liệu gốc trong production/ vẫn an toàn 100%`;
+   archList.innerHTML=archivedWorkspaces.map(a=>`<div class="cm2-archived-row"><div><strong>${esc(a.title)}</strong> ${a.slug?`<code class="cm2-slug-chip">${esc(a.slug)}</code>`:''}<small style="display:block;color:var(--soft)">${esc(a.checkpoint?.episode||'—')}${a.archivedReason?' · '+esc(a.archivedReason):''}</small></div><div style="display:flex;gap:8px"><button type="button" class="quiet" data-board-restore="${esc(a.id)}">Khôi phục</button><button type="button" class="quiet cm2-btn-subtle-danger" data-board-delete="${esc(a.id)}">Gỡ khỏi App</button></div></div>`).join('');
+ }
 }
 function showBrief(cp){
  $('#channel-brief').hidden=!cp?.episode;
@@ -106,32 +136,44 @@ function monitorLinks(workspace){
 }
 function currentMonitor(){
  const ch=board?.channels.find(c=>c.id===selected);
- return catalog.find(c=>'workspace:'+c.id===selected || ch && (c.boardId===ch.id || c.title===ch.name));
+ return catalog.find(c=>'workspace:'+c.id===selected || (ch && (c.boardId===ch.id || (ch.slug && c.slug===ch.slug) || c.title===ch.name || c.localName===ch.name)));
 }
 function draw(){
  if(!board)return;
  const workspace=catalog.find(c=>'workspace:'+c.id===selected);
  if(workspace){
-  const linked=board.channels.find(c=>c.id===workspace.boardId||c.name===workspace.title);
+  const linked=board.channels.find(c=>!c.archived && (c.id===workspace.boardId||(c.slug&&c.slug===workspace.slug)||c.name===workspace.title||c.name===workspace.localName));
   if(linked){selected=linked.id;sessionStorage.setItem('abyss:board:channel',selected);}
  }
- const ch=board.channels.find(c=>c.id===selected),byId=new Map(board.channels.map(c=>[c.id,c]));
+ const activeBoardChannels=board.channels.filter(c=>!c.archived);
+ const ch=activeBoardChannels.find(c=>c.id===selected),byId=new Map(board.channels.map(c=>[c.id,c]));
  const monitor=workspace||currentMonitor();
  const all=selected==='all',missing=!ch&&!all;
  const scope=board.tasks.filter(t=>all||t.channelId===selected);
- const unlinked=catalog.filter(c=>!byId.has(c.boardId)&&!board.channels.some(b=>b.name===c.title));
+ const unlinked=catalog.filter(c=>!activeBoardChannels.some(b=>b.id===c.boardId||(b.slug&&b.slug===c.slug)||b.name===c.title||b.name===c.localName));
  renderPortfolio(unlinked);
  channelBrief(monitor);
- $('#board-name').textContent=ch?.name||monitor?.title||(all?'Tất cả công việc':'Bảng kênh');
+ $('#board-name').textContent=monitor?.title||ch?.youtubeTitle||ch?.name||(all?'Tất cả công việc':'Bảng kênh');
+ const badgeHost=$('#board-channel-badges');
+ if(badgeHost){
+  const bits=[];
+  if(monitor?.slug)bits.push(`<code class="cm2-slug-chip">${esc(monitor.slug)}</code>`);
+  if(monitor?.youtubeHandle)bits.push(`<span class="cm2-handle-pill">${esc(monitor.youtubeHandle)}</span>`);
+  if(monitor?.authorized)bits.push('<span class="badge b-public">YouTube OAuth</span>');
+  if(monitor?.scheduleSummary?.cadenceLabel)bits.push(`<span class="badge">${esc(monitor.scheduleSummary.cadenceLabel)}</span>`);
+  badgeHost.innerHTML=bits.join(' ');
+ }
  $('#board-meta').textContent=missing?'':scope.filter(t=>t.stage==='review').length+' chờ duyệt · '+scope.filter(t=>t.stage==='done').length+' đã hoàn thành';
  $('#board-shortcuts').hidden=!monitor;
  if(monitor)sessionStorage.setItem('abyss:monitor:channel',monitor.id);
  monitorLinks(monitor?.id);
  $('#board-missing').hidden=!missing;
- $('#board-missing').textContent=workspace?'Kênh này chưa có bảng công việc. Chọn “Tạo bảng kênh” để bắt đầu.':'Chưa tìm thấy bảng. Chọn lại kênh trong danh sách.';
+ $('#board-missing').textContent=workspace?'Kênh này chưa có bảng công việc. Chọn “+ Thêm kênh mới” hoặc “Sửa kênh” để bắt đầu.':'Chưa tìm thấy bảng. Chọn lại kênh trong danh sách.';
  $('#board-work').hidden=missing;
  $('.channel-head [data-new-task]').disabled=missing;
- $('#edit-channel').hidden=!ch;
+ $('#edit-channel').hidden=!ch && !monitor;
+ const retireBtn=$('#retire-channel');
+ if(retireBtn)retireBtn.hidden=!ch && !monitor;
  if(missing){
   for(const id of ['board-lanes','board-list','board-done','rival-list'])$('#'+id).replaceChildren();
   $('#board-review').hidden=true;
@@ -217,8 +259,9 @@ async function load(){
   if(JSON.stringify(b.channels)!==JSON.stringify(board?.channels))catalogAt=0;
   board=b;
   if(b.workspaces){
-   const catalogChanged=JSON.stringify(catalog)!==JSON.stringify(b.workspaces);
+   const catalogChanged=JSON.stringify(catalog)!==JSON.stringify(b.workspaces) || JSON.stringify(archivedWorkspaces)!==JSON.stringify(b.archivedWorkspaces||[]);
    catalog=b.workspaces;
+   archivedWorkspaces=b.archivedWorkspaces||[];
    if(changed||catalogChanged)draw();else channelBrief(currentMonitor());
    return;
   }
@@ -266,13 +309,41 @@ $('#board-form').onsubmit=async e=>{
   dialog.close();$('#board-message').textContent='Đã lưu '+(editing.kind==='channel'?'kênh.':'công việc.');
  }catch(err){$('#board-error').textContent=err.message;}finally{save.disabled=false;}
 };
-panel.addEventListener('click',e=>{
+panel.addEventListener('click',async e=>{
  const el=e.target.closest('button');if(!el)return;
  if(el.dataset.layout){
   layout=el.dataset.layout;localStorage.setItem('abyss:board:layout',layout);refreshTasks();return;
  }
  if(el.hasAttribute('data-channel')){selectChannel(el.dataset.channel);$('#board-message').textContent='';}
- if(el.id==='add-channel')edit('channel');if(el.id==='edit-channel')edit('channel',board.channels.find(c=>c.id===selected));
+ if(el.id==='board-sync-youtube' && channelMgrUI){
+  el.disabled=true;try{await channelMgrUI.syncYoutubeNames();}finally{el.disabled=false;}
+  return;
+ }
+ if(el.id==='add-channel'){
+  if(channelMgrUI)channelMgrUI.openCreateModal();
+  else edit('channel');
+  return;
+ }
+ if(el.id==='edit-channel'){
+  const mon=currentMonitor();
+  if(channelMgrUI && mon)channelMgrUI.openEditModal(mon.id);
+  else edit('channel',board.channels.find(c=>c.id===selected));
+  return;
+ }
+ if(el.id==='retire-channel' && channelMgrUI){
+  const mon=currentMonitor();
+  const targetId=mon?.id || (selected!=='all'?('board-'+selected):null);
+  if(targetId)channelMgrUI.openRetireModal(targetId,'archive');
+  return;
+ }
+ if(el.dataset.boardRestore && channelMgrUI){
+  el.disabled=true;try{await channelMgrUI.restoreChannel(el.dataset.boardRestore);}finally{el.disabled=false;}
+  return;
+ }
+ if(el.dataset.boardDelete && channelMgrUI){
+  channelMgrUI.openRetireModal(el.dataset.boardDelete,'delete');
+  return;
+ }
  if(el.hasAttribute('data-new-task'))edit('task',null,el.dataset.newTask);if(el.dataset.task)edit('task',board.tasks.find(t=>t.id===el.dataset.task));
 });
 for(const id of ['board-query','board-priority'])$('#'+id).addEventListener('input',()=>{

@@ -3,10 +3,11 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a0f14"><link rel="icon" type="image/svg+xml" href="/ui-icons.svg"><script type="importmap">{"imports":{"preact":"/vendor/preact.module.js","preact/hooks":"/vendor/preact-hooks.module.js","htm":"/vendor/htm.module.js","@preact/signals-core":"/vendor/signals-core.module.js","idiomorph":"/vendor/idiomorph.esm.js","uplot":"/vendor/uPlot.esm.js","wavesurfer.js":"/vendor/wavesurfer.esm.js"}}</script><link rel="stylesheet" href="/control-room.css"><link rel="stylesheet" href="/app-controls.css"><link rel="stylesheet" href="/vendor/uPlot.min.css"><link rel="stylesheet" href="/vendor/img-comparison-slider.css"><link rel="stylesheet" href="/tokens.css"><title>Trung tâm theo dõi · Abyss Studio</title></head>
 <body>
 <header class="app-bar"><a class="app-brand" data-board-link href="/#channels" aria-label="Abyss Studio"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#brand"></use></svg><span>Abyss <b>Studio</b></span></a><div class="workspace-switch nav-pills" role="navigation" aria-label="Không gian làm việc"><a class="nav-link" data-board-link href="/#channels"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dashboard"></use></svg><span>Quản lý công việc</span></a><a class="nav-link active" href="/control-room" aria-current="page"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#monitor"></use></svg><span>Theo dõi kênh</span></a></div><div class="app-actions"><span class="signal" id="signal" role="status">Đang kết nối</span><a class="app-icon-btn" data-youtube-settings href="#analytics" title="Cài đặt kết nối YouTube" aria-label="Cài đặt kết nối YouTube"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#sliders"></use></svg></a></div><button type="button" id="monitor-menu" aria-controls="monitor-nav" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#menu"></use></svg> Menu</button></header>
-<div class="shell"><aside><label for="channel">Không gian kênh</label><select id="channel" aria-label="Chọn kênh"></select>
-<nav id="monitor-nav" aria-label="Điều hướng theo dõi"><a href="#overview" data-view="overview"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dashboard"></use></svg>Tổng quan</a><a href="#portfolio" data-view="portfolio"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#channels"></use></svg>Toàn đội 5 kênh</a><a href="#inbox" data-view="inbox"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#inbox"></use></svg>Hộp thư Duyệt <span id="inbox-nav-badge" class="nav-pill-badge" hidden></span></a><a href="#review" data-view="review"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#review"></use></svg>Phòng duyệt Frame.io</a><a href="#analytics" data-view="analytics"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#monitor"></use></svg>Phân tích YouTube</a><a href="#library" data-view="library"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#library"></use></svg>Kho video</a><a href="#posting" data-view="posting"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#posting"></use></svg>Gói đăng tay</a><a href="#pipeline" data-view="pipeline"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dag-nodes"></use></svg>Quy trình &amp; Auto</a><a href="#radar" data-view="radar"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#radar"></use></svg>Radar Key &amp; Niche</a><a href="#plan" id="plan-nav" data-view="plan"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#plan"></use></svg>Kế hoạch hằng ngày</a><a href="#chrome" data-view="chrome"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#chrome"></use></svg>Chrome &amp; proxy</a><a href="#fleet" data-view="fleet"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#gpu-bolt"></use></svg>Đội máy (Fleet)</a></nav>
+<div class="shell"><aside><div class="cm2-side-head"><label for="channel">Không gian kênh</label><button type="button" id="cm2-quick-add" class="cm2-side-add" title="Thêm kênh mới 1-click">+ Kênh</button></div><select id="channel" aria-label="Chọn kênh"></select>
+<nav id="monitor-nav" aria-label="Điều hướng theo dõi"><a href="#overview" data-view="overview"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dashboard"></use></svg>Tổng quan</a><a href="#portfolio" data-view="portfolio"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#channels"></use></svg>Quản lý đa kênh <span id="portfolio-nav-badge" class="nav-pill-badge" hidden></span></a><a href="#inbox" data-view="inbox"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#inbox"></use></svg>Hộp thư Duyệt <span id="inbox-nav-badge" class="nav-pill-badge" hidden></span></a><a href="#review" data-view="review"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#review"></use></svg>Phòng duyệt Frame.io</a><a href="#analytics" data-view="analytics"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#monitor"></use></svg>Phân tích YouTube</a><a href="#library" data-view="library"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#library"></use></svg>Kho video</a><a href="#posting" data-view="posting"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#posting"></use></svg>Gói đăng tay</a><a href="#pipeline" data-view="pipeline"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dag-nodes"></use></svg>Quy trình &amp; Auto</a><a href="#radar" data-view="radar"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#radar"></use></svg>Radar Key &amp; Niche</a><a href="#plan" id="plan-nav" data-view="plan"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#plan"></use></svg>Kế hoạch hằng ngày</a><a href="#chrome" data-view="chrome"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#chrome"></use></svg>Chrome &amp; proxy</a><a href="#fleet" data-view="fleet"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#gpu-bolt"></use></svg>Đội máy (Fleet)</a></nav>
 <div class="side-bottom"><a data-youtube-settings href="#analytics">Kết nối YouTube ↗</a><a href="/fieldnotes" id="posting-tools">Gói đăng &amp; mốc đo ↗</a></div></aside>
-<main><div class="heading"><div><p id="channel-name" class="overline">ABYSS STUDIO</p><h1 id="heading">Tổng quan kênh</h1></div><button id="sync" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#refresh"></use></svg><span>Đồng bộ nguồn</span></button></div>
+<main><div class="heading"><div><div class="cm2-title-row"><p id="channel-name" class="overline">ABYSS STUDIO</p><span id="channel-meta-strip" class="cm2-meta-strip"></span></div><h1 id="heading">Tổng quan kênh</h1></div><div class="heading-actions"><button id="edit-current-channel" type="button" title="Sửa cấu hình &amp; lịch đăng của kênh hiện tại"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#schedule"></use></svg><span>Lịch &amp; kênh</span></button><button id="sync-yt-names" type="button" title="Đồng bộ tên kênh thật và @handle từ YouTube OAuth"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#users"></use></svg><span>Đồng bộ tên YT</span></button><button id="sync" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#refresh"></use></svg><span>Đồng bộ nguồn</span></button></div></div>
+<div id="archived-banner" class="cm2-archived-banner" hidden><span>Kênh này đang ở trạng thái <strong>Lưu trữ</strong> (đã ẩn khỏi lịch chạy Auto, dữ liệu gốc trong <code>production/</code> vẫn an toàn 100%).</span><button type="button" id="archived-banner-restore" class="btn-primary">Khôi phục kênh</button></div>
 <p id="notice" role="status" hidden></p>
 <div id="google-recovery" hidden>
   <button type="button" data-consent-copy>Chép liên kết Google</button>
@@ -120,18 +121,61 @@
 </section>
 <section id="portfolio" hidden>
   <div id="portfolio-kpis" class="kpis"></div>
+  <div id="portfolio-unbound-banner" class="card cm2-unbound-banner" hidden></div>
   <article class="card autopilot-bar">
     <div class="card-head">
-      <div><h2>Bộ điều phối Tự hành Đa kênh (Semi-Auto 2 cổng · 0 USD)</h2><p id="portfolio-cycle-meta" class="sub"></p></div>
+      <div><h2>Quản lý đa kênh &amp; Lịch đăng xuất bản (Channel Manager v2)</h2><p id="portfolio-cycle-meta" class="sub"></p></div>
       <div class="pf-toolbar">
-        <button type="button" id="portfolio-run-cycle" class="btn-primary"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#sparkles"></use></svg> Chạy Chu kỳ Auto hôm nay</button>
-        <button type="button" id="portfolio-scan-radar">Quét Radar 5 kênh + Niche mới</button>
-        <button type="button" id="portfolio-copy-task">Chép lệnh cài lịch 07:30</button>
+        <button type="button" id="portfolio-add-channel" class="btn-primary"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#plus"></use></svg> Thêm kênh mới</button>
+        <button type="button" id="portfolio-sync-youtube"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#refresh"></use></svg> Đồng bộ tên từ YouTube</button>
+        <button type="button" id="portfolio-run-cycle"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#sparkles"></use></svg> Chạy Chu kỳ Auto</button>
+        <button type="button" id="portfolio-scan-radar">Quét Radar tất cả kênh</button>
+        <button type="button" id="portfolio-copy-task">Lệnh lịch 07:30</button>
       </div>
     </div>
     <p id="portfolio-feedback" class="inline-feedback" role="status"></p>
   </article>
+  <article class="card cm2-calendar-card">
+    <div class="card-head">
+      <div><h2>Lịch đăng 7 ngày tới (Giờ Việt Nam · Chuẩn bị 2 máy)</h2><p class="sub">Theo dõi nhịp đăng từng kênh trên Laptop &amp; PC 24/7 — bấm vào từng suất để mở kênh hoặc sửa lịch.</p></div>
+      <div class="cm2-cal-legend">
+        <span class="cm2-dot-legend"><i class="is-ready"></i>Sẵn sàng đăng tay</span>
+        <span class="cm2-dot-legend"><i class="is-review"></i>Chờ duyệt</span>
+        <span class="cm2-dot-legend"><i class="is-work"></i>Đang chuẩn bị</span>
+      </div>
+    </div>
+    <div id="portfolio-calendar-7d" class="cm2-cal-grid"></div>
+  </article>
+  <article class="card sched2-card" id="portfolio-scheduler-card">
+    <div class="card-head">
+      <div>
+        <h2>Auto Check &amp; Render 2 Máy (Đợt 2 · Single-GPU Queue &amp; Catch-up)</h2>
+        <p id="sched2-meta" class="sub">Đang đọc trạng thái lịch chạy 2 máy, khóa hàng đợi 1 GPU và Muse VPN…</p>
+      </div>
+      <div class="pf-toolbar">
+        <button type="button" id="sched2-check-btn"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#qa-shield"></use></svg> Kiểm tra lịch (Dry-Run)</button>
+        <button type="button" id="sched2-run-local-btn" class="btn-primary"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#gpu-bolt"></use></svg> Chạy Catch-up máy này</button>
+        <button type="button" id="sched2-copy-laptop" title="Chép lệnh cài Windows Task Scheduler At Logon + Catch-up cho Laptop">Lệnh lịch Laptop</button>
+        <button type="button" id="sched2-copy-pc247" title="Chép lệnh cài Windows Task Scheduler Overnight 01:00 cho PC 24/7">Lệnh lịch PC 24/7</button>
+      </div>
+    </div>
+    <p id="sched2-feedback" class="inline-feedback" role="status"></p>
+    <div id="sched2-machines" class="sched2-machines"></div>
+    <details class="sched2-cli-fold">
+      <summary>Bộ lệnh nhanh <code>abyss</code> CLI điều phối 2 máy (bấm để xem / chép)</summary>
+      <div id="sched2-cli-list" class="sched2-cli-grid"></div>
+    </details>
+  </article>
+  <div class="cm2-filter-bar" role="group" aria-label="Lọc danh sách kênh">
+    <button type="button" class="cm2-pill" data-pf-filter="all" aria-pressed="true">Tất cả đang chạy <span data-pf-count="all">0</span></button>
+    <button type="button" class="cm2-pill" data-pf-filter="due" aria-pressed="false">Hôm nay / Ngày mai <span data-pf-count="due">0</span></button>
+    <button type="button" class="cm2-pill" data-pf-filter="ready" aria-pressed="false">Sẵn sàng đăng tay <span data-pf-count="ready">0</span></button>
+    <button type="button" class="cm2-pill" data-pf-filter="laptop-burst" aria-pressed="false">Laptop <span data-pf-count="laptop-burst">0</span></button>
+    <button type="button" class="cm2-pill" data-pf-filter="pc-247-hub" aria-pressed="false">PC 24/7 <span data-pf-count="pc-247-hub">0</span></button>
+    <button type="button" class="cm2-pill" data-pf-filter="archived" aria-pressed="false">Đã lưu trữ <span data-pf-count="archived">0</span></button>
+  </div>
   <div id="portfolio-grid" class="pf-grid"></div>
+  <article id="portfolio-archived-wrap" class="card cm2-archived-card" hidden></article>
 </section>
 <section id="fleet" hidden>
   <div id="fleet-summary" class="kpis"></div>
@@ -575,7 +619,7 @@
       <div class="pf-toolbar">
         <select id="daily-radar-scope" aria-label="Phạm vi Radar Key">
           <option value="channel">Kênh đang chọn</option>
-          <option value="all">Tất cả 5 kênh (Top 3/kênh)</option>
+          <option value="all">Tất cả kênh đang bật (Top 3/kênh)</option>
           <option value="_new-niches">Khám phá Niche mới tiềm năng</option>
         </select>
         <button type="button" id="daily-radar-scan-btn" class="btn-primary">Quét Key mới ngay (0 USD)</button>
@@ -598,4 +642,208 @@
   </article>
   <div id="radar-general"><details class="radar-method"><summary id="method-summary">Phạm vi khảo sát</summary><p class="intro" id="method"></p></details><div id="picks" class="picks"></div><div id="evidence" class="card"></div></div>
 </section>
-<footer id="fresh"></footer></main></div><script src="/control-room.js" type="module"></script></body></html>
+<footer id="fresh"></footer></main></div>
+<dialog id="cm2-create-dialog" class="cm2-dialog" aria-labelledby="cm2-c-title">
+  <form id="cm2-create-form" class="cm2-dialog-shell" novalidate>
+    <div class="cm2-dialog-head">
+      <div><p class="overline">CHANNEL MANAGER V2 · 1-CLICK</p><h2 id="cm2-c-title">Thêm kênh mới vào Abyss Studio</h2></div>
+      <button type="button" class="cm2-icon-btn" data-cm2-close aria-label="Đóng">✕</button>
+    </div>
+    <div class="cm2-dialog-body">
+      <div id="cm2-c-oauth-wrap" class="cm2-oauth-box" hidden>
+        <div class="cm2-box-head"><strong>Chọn nhanh từ kênh YouTube vừa OAuth</strong><small>Tự điền tên thật, @handle &amp; mã UC…</small></div>
+        <div id="cm2-c-oauth-chips" class="cm2-oauth-chips"></div>
+      </div>
+      <div class="cm2-form-grid">
+        <label class="cm2-field">Tên kênh YouTube / Hiển thị *
+          <input id="cm2-c-name" required maxlength="80" placeholder="vd: Zero Alibi hoặc reukechuyen">
+        </label>
+        <label class="cm2-field">Template ngách sản xuất *
+          <select id="cm2-c-template"></select>
+        </label>
+        <label class="cm2-field">Mã thư mục nội bộ (slug)
+          <input id="cm2-c-slug" maxlength="48" spellcheck="false" placeholder="Tự sinh từ tên, vd: zero-alibi">
+        </label>
+        <label class="cm2-field">Tiền tố mã tập (2–6 chữ in hoa)
+          <input id="cm2-c-prefix" maxlength="6" spellcheck="false" placeholder="vd: ZA, WC, RB">
+        </label>
+        <label class="cm2-field cm2-wide">Niche / Định hướng ngắn
+          <input id="cm2-c-niche" maxlength="80" placeholder="vd: Tài liệu điều tra 2.5D thị trường Mỹ">
+        </label>
+        <label class="cm2-field">Mã YouTube UC… hoặc link Studio (tùy chọn)
+          <input id="cm2-c-yt" maxlength="160" spellcheck="false" placeholder="UC… hoặc để trống gắn sau">
+        </label>
+        <label class="cm2-field">YouTube @handle (tùy chọn)
+          <input id="cm2-c-handle" maxlength="90" spellcheck="false" placeholder="vd: @ZeroAlibi">
+        </label>
+        <label class="cm2-field">Thị trường
+          <input id="cm2-c-market" maxlength="40" value="US">
+        </label>
+        <label class="cm2-field">Ngôn ngữ bản giao
+          <input id="cm2-c-lang" maxlength="20" value="en-US">
+        </label>
+        <label class="cm2-field">Máy phụ trách chính (Fleet 2 máy)
+          <select id="cm2-c-node">
+            <option value="laptop-burst">Laptop chính (laptop-burst)</option>
+            <option value="pc-247-hub">PC 24/7 (pc-247-hub · RTX 3060)</option>
+            <option value="hybrid">Cả 2 máy (Hybrid)</option>
+          </select>
+        </label>
+        <label class="cm2-field">Màu nhận diện
+          <select id="cm2-c-color">
+            <option value="sea">Ngọc (Sea)</option>
+            <option value="blue">Lam (Blue)</option>
+            <option value="iris">Tím (Iris)</option>
+            <option value="sun">Hổ phách (Sun)</option>
+            <option value="rose">Đỏ hồng (Rose)</option>
+          </select>
+        </label>
+      </div>
+      <div class="cm2-subbox">
+        <strong>Lịch đăng xuất bản (sẵn sàng cho Auto Check &amp; Render Đợt 2)</strong>
+        <div class="cm2-form-grid">
+          <label class="cm2-field">Nhịp đăng
+            <select id="cm2-c-cadence">
+              <option value="every_2_days">2 ngày / 1 video dài</option>
+              <option value="alternating_shorts_long">Luân phiên: Ngày 1 Shorts → Ngày 2 Long</option>
+              <option value="daily">Mỗi ngày 1 video</option>
+              <option value="weekly">Mỗi tuần 1 video</option>
+              <option value="custom">Tùy chỉnh số ngày</option>
+              <option value="manual">Đăng tay linh hoạt (chưa khóa lịch)</option>
+            </select>
+          </label>
+          <label class="cm2-field" id="cm2-c-interval-wrap" hidden>Chu kỳ (số ngày)
+            <input id="cm2-c-interval" type="number" min="1" max="30" value="2">
+          </label>
+          <div id="cm2-c-alt-wrap" class="cm2-form-grid cm2-wide" hidden>
+            <label class="cm2-field">Ngày A (chẵn)<input id="cm2-c-daya" maxlength="40" value="3 Shorts"></label>
+            <label class="cm2-field">Ngày B (lẻ)<input id="cm2-c-dayb" maxlength="40" value="1 Long"></label>
+          </div>
+          <div id="cm2-c-timing-wrap" class="cm2-form-grid cm2-wide">
+            <label class="cm2-field">Ngày bắt đầu / Mốc chu kỳ<input id="cm2-c-start" type="date"></label>
+            <label class="cm2-field">Giờ đăng dự kiến (VN)<input id="cm2-c-time" type="time" value="20:00"></label>
+          </div>
+          <label class="cm2-field cm2-wide">Ghi chú lịch đăng<input id="cm2-c-sched-note" maxlength="180" placeholder="vd: Đăng cùng ngày với Weather, 3 Companion Shorts"></label>
+        </div>
+      </div>
+      <p class="sub" style="margin:0">Hệ thống tự sinh chuẩn <code>checkpoint.json</code>, <code>CHECKPOINT.md</code>, <code>WORKFLOW.md</code>, <code>AGENTS.md</code>, <code>RENDER.md</code>, <code>MEMORY.md</code> và gắn vào Bảng công việc.</p>
+      <p id="cm2-c-error" class="cm2-dialog-error" role="alert" hidden></p>
+    </div>
+    <div class="cm2-dialog-foot">
+      <button type="button" data-cm2-close>Hủy</button>
+      <button type="submit" id="cm2-c-submit" class="btn-primary">Tạo kênh mới</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="cm2-edit-dialog" class="cm2-dialog" aria-labelledby="cm2-e-title">
+  <form id="cm2-edit-form" class="cm2-dialog-shell" novalidate>
+    <div class="cm2-dialog-head">
+      <div><p class="overline">CẤU HÌNH KÊNH &amp; LỊCH ĐĂNG</p><h2 id="cm2-e-title">Chỉnh sửa kênh &amp; lịch xuất bản</h2><small id="cm2-e-subtitle" class="sub"></small></div>
+      <button type="button" class="cm2-icon-btn" data-cm2-close aria-label="Đóng">✕</button>
+    </div>
+    <div class="cm2-dialog-body">
+      <div class="cm2-form-grid">
+        <label class="cm2-field">Tên hiển thị (tự ưu tiên tên YouTube OAuth)
+          <input id="cm2-e-name" maxlength="80">
+        </label>
+        <label class="cm2-field">YouTube @handle
+          <input id="cm2-e-handle" maxlength="90" spellcheck="false" placeholder="@handle">
+        </label>
+        <label class="cm2-field cm2-wide">Niche chính
+          <input id="cm2-e-niche" maxlength="80">
+        </label>
+        <label class="cm2-field">Liên kết kênh YouTube OAuth
+          <select id="cm2-e-yt"></select>
+        </label>
+        <label class="cm2-field">Máy phụ trách chính (Đợt 2)
+          <select id="cm2-e-node">
+            <option value="laptop-burst">Laptop chính (laptop-burst)</option>
+            <option value="pc-247-hub">PC 24/7 (pc-247-hub · RTX 3060)</option>
+            <option value="hybrid">Cả 2 máy (Hybrid)</option>
+            <option value="any">Linh hoạt (Any)</option>
+          </select>
+        </label>
+        <label class="cm2-field">Màu nhận diện
+          <select id="cm2-e-color">
+            <option value="sea">Ngọc (Sea)</option>
+            <option value="blue">Lam (Blue)</option>
+            <option value="iris">Tím (Iris)</option>
+            <option value="sun">Hổ phách (Sun)</option>
+            <option value="rose">Đỏ hồng (Rose)</option>
+          </select>
+        </label>
+        <p id="cm2-e-yt-hint" class="sub cm2-wide" style="margin:0"></p>
+      </div>
+      <div class="cm2-subbox">
+        <div class="cm2-box-head">
+          <strong>Lịch đăng &amp; Nhịp chuẩn bị</strong>
+          <label class="cm2-inline-check"><input id="cm2-e-enabled" type="checkbox"> Bật trên Lịch 7 ngày</label>
+        </div>
+        <div class="cm2-form-grid">
+          <label class="cm2-field">Nhịp đăng
+            <select id="cm2-e-cadence">
+              <option value="every_2_days">2 ngày / 1 video dài</option>
+              <option value="alternating_shorts_long">Luân phiên: Ngày 1 Shorts → Ngày 2 Long</option>
+              <option value="daily">Mỗi ngày 1 video</option>
+              <option value="weekly">Mỗi tuần 1 video</option>
+              <option value="custom">Tùy chỉnh số ngày</option>
+              <option value="manual">Đăng tay linh hoạt (tắt lịch cố định)</option>
+            </select>
+          </label>
+          <label class="cm2-field" id="cm2-e-interval-wrap" hidden>Chu kỳ (số ngày)
+            <input id="cm2-e-interval" type="number" min="1" max="30" value="2">
+          </label>
+          <div id="cm2-e-alt-wrap" class="cm2-form-grid cm2-wide" hidden>
+            <label class="cm2-field">Ngày A (mốc chẵn)<input id="cm2-e-daya" maxlength="40"></label>
+            <label class="cm2-field">Ngày B (mốc lẻ)<input id="cm2-e-dayb" maxlength="40"></label>
+          </div>
+          <div id="cm2-e-timing-wrap" class="cm2-form-grid cm2-wide">
+            <label class="cm2-field">Ngày mốc chu kỳ (Anchor)<input id="cm2-e-anchor" type="date"></label>
+            <label class="cm2-field">Ngày bắt đầu vào lịch<input id="cm2-e-start" type="date"></label>
+            <label class="cm2-field">Giờ đăng dự kiến (VN)<input id="cm2-e-time" type="time" value="20:00"></label>
+            <label class="cm2-field">Chuẩn bị gói trước (ngày · Đợt 2)<input id="cm2-e-lead" type="number" min="0" max="7" value="1"></label>
+          </div>
+          <label class="cm2-field cm2-wide">Ghi chú lịch đăng<input id="cm2-e-sched-note" maxlength="180"></label>
+        </div>
+      </div>
+      <p id="cm2-e-error" class="cm2-dialog-error" role="alert" hidden></p>
+    </div>
+    <div class="cm2-dialog-foot">
+      <button type="button" data-cm2-close>Hủy</button>
+      <button type="submit" id="cm2-e-submit" class="btn-primary">Lưu thay đổi</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="cm2-retire-dialog" class="cm2-dialog cm2-dialog-sm" aria-labelledby="cm2-r-title">
+  <form id="cm2-retire-form" class="cm2-dialog-shell" novalidate>
+    <div class="cm2-dialog-head">
+      <div><p class="overline">AN TOÀN DỮ LIỆU TUYỆT ĐỐI</p><h2 id="cm2-r-title">Lưu trữ hoặc gỡ kênh</h2></div>
+      <button type="button" class="cm2-icon-btn" data-cm2-close aria-label="Đóng">✕</button>
+    </div>
+    <div class="cm2-dialog-body">
+      <p id="cm2-r-desc" style="margin:0"></p>
+      <div class="cm2-safety-callout">
+        <strong>Cam kết bảo toàn 100% ổ đĩa:</strong> Thao tác này <strong>tuyệt đối KHÔNG xóa</strong> bất kỳ tệp MP4, bìa, kịch bản hay checkpoint nào trong <code id="cm2-r-safe-path">production/</code>. Chỉ ẩn hoặc gỡ khỏi danh sách &amp; lịch chạy trên App.
+      </div>
+      <div class="cm2-radio-stack">
+        <label class="cm2-radio-card">
+          <input type="radio" name="retireMode" id="cm2-r-mode-archive" value="archive" checked>
+          <span><strong>Lưu trữ kênh (Khuyên dùng)</strong><small>Ẩn khỏi bảng theo dõi, chuyển đổi kênh &amp; lịch chạy Auto/Đợt 2. Có thể bấm <em>Khôi phục</em> lại 1 chạm bất kỳ lúc nào.</small></span>
+        </label>
+        <label class="cm2-radio-card is-danger">
+          <input type="radio" name="retireMode" id="cm2-r-mode-delete" value="delete">
+          <span><strong>Gỡ kênh khỏi App (channel.delete)</strong><small>Xóa mục hiển thị khỏi Bảng kênh &amp; ngừng đọc dữ liệu (sao lưu task vào <code>data/channel-registry-archive/</code>). Mọi tệp trong <code>production/</code> vẫn còn nguyên trên máy.</small></span>
+        </label>
+      </div>
+      <label class="cm2-field">Lý do / Ghi chú (tùy chọn)
+        <input id="cm2-r-reason" maxlength="240" placeholder="vd: Tạm dừng ngách này hoặc chuyển sang máy khác">
+      </label>
+      <p id="cm2-r-error" class="cm2-dialog-error" role="alert" hidden></p>
+    </div>
+    <div class="cm2-dialog-foot">
+      <button type="button" data-cm2-close>Hủy</button>
+      <button type="submit" id="cm2-r-submit" class="btn-primary">Lưu trữ kênh an toàn</button>
+    </div>
+  </form>
+</dialog>
+<script src="/control-room.js" type="module"></script></body></html>

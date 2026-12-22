@@ -77,11 +77,108 @@ def profile_path(channel_id):
     return STORE / "channels" / (channel_id + ".json")
 
 
-def save_profile(channel_id, title, client, refresh):
+def normalize_handle(value):
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    return text if text.startswith("@") else "@" + text
+
+
+def snippet_metadata(row):
+    snippet = row.get("snippet") or {}
+    thumbs = snippet.get("thumbnails") or {}
+    thumb = (thumbs.get("default") or thumbs.get("medium") or thumbs.get("high") or {}).get("url") or ""
+    return {
+        "title": str(snippet.get("title") or "").strip(),
+        "handle": normalize_handle(snippet.get("customUrl")),
+        "thumbnail": str(thumb).strip(),
+    }
+
+
+def save_profile(channel_id, title, client, refresh, *, handle="", thumbnail="", synced_at=None):
     secret = dict(client, refresh_token=refresh)
     protected = win32crypt.CryptProtectData(json.dumps(secret).encode(), "YouTube OAuth", None, None, None, 1)
-    record = dict(id=channel_id, title=title, credential=base64.b64encode(protected).decode())
+    stamp = synced_at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    record = dict(
+        id=channel_id,
+        title=title,
+        handle=normalize_handle(handle),
+        thumbnail=str(thumbnail or "").strip(),
+        syncedAt=stamp,
+        credential=base64.b64encode(protected).decode(),
+    )
     atomic(profile_path(channel_id), json.dumps(record, ensure_ascii=False).encode())
+
+
+def update_profile_metadata(channel_id, *, title=None, handle=None, thumbnail=None):
+    path = profile_path(channel_id)
+    if not path.is_file():
+        return None
+    record = json.loads(path.read_text("utf-8"))
+    if record.get("id") != channel_id:
+        return None
+    previous_title = record.get("title") or ""
+    previous_handle = record.get("handle") or ""
+    if isinstance(title, str) and title.strip():
+        record["title"] = title.strip()
+    if handle is not None:
+        record["handle"] = normalize_handle(handle)
+    if thumbnail is not None:
+        record["thumbnail"] = str(thumbnail or "").strip()
+    record["syncedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    atomic(path, json.dumps(record, ensure_ascii=False).encode())
+    return {
+        "id": channel_id,
+        "title": record.get("title") or "",
+        "handle": record.get("handle") or "",
+        "thumbnail": record.get("thumbnail") or "",
+        "syncedAt": record["syncedAt"],
+        "previousTitle": previous_title,
+        "previousHandle": previous_handle,
+        "changed": record.get("title") != previous_title or record.get("handle") != previous_handle,
+    }
+
+
+def sync_profiles(target_channels=None):
+    ids = connected_ids()
+    if not ids and (STORE / "refresh.bin").is_file():
+        ids = [CHANNEL]
+    if target_channels:
+        wanted = [c for c in target_channels if isinstance(c, str) and re.fullmatch(r"UC[A-Za-z0-9_-]{22}", c)]
+        ids = [c for c in ids if c in wanted]
+    updated = []
+    errors = []
+    seen = set()
+    for channel_id in ids:
+        if channel_id in seen:
+            continue
+        try:
+            token = access_token(channel_id)
+            if not token:
+                continue
+            rows = owned_channels(token)
+            matched = next((r for r in rows if r.get("id") == channel_id), None)
+            if not matched:
+                errors.append({"id": channel_id, "error": "Không tìm thấy kênh trong tài khoản Google đã cấp quyền."})
+                continue
+            meta = snippet_metadata(matched)
+            if profile_path(channel_id).is_file():
+                rec = update_profile_metadata(
+                    channel_id,
+                    title=meta["title"],
+                    handle=meta["handle"],
+                    thumbnail=meta["thumbnail"],
+                )
+                if rec:
+                    updated.append(rec)
+            else:
+                updated.append({"id": channel_id, "title": meta["title"], "handle": meta["handle"], "thumbnail": meta["thumbnail"], "changed": True})
+            seen.add(channel_id)
+        except GoogleError as err:
+            errors.append({"id": channel_id, "error": str(err)})
+        except Exception:
+            errors.append({"id": channel_id, "error": "Chưa đọc được tên kênh từ YouTube Data API."})
+    return {"ok": True, "updated": updated, "errors": errors}
 
 
 def connected_ids():
@@ -203,7 +300,15 @@ def authorize(email="", expected=None, manual_input=None, wait_seconds=900):
             if not result.get("refresh_token"):
                 raise GoogleError("Chưa có quyền truy cập ngoại tuyến. Cấp quyền lại.")
             for row in rows:
-                save_profile(row["id"], row["snippet"]["title"], client, result["refresh_token"])
+                meta = snippet_metadata(row)
+                save_profile(
+                    row["id"],
+                    meta["title"] or row["snippet"]["title"],
+                    client,
+                    result["refresh_token"],
+                    handle=meta["handle"],
+                    thumbnail=meta["thumbnail"],
+                )
             outcome["channels"] = [row["id"] for row in rows]
             names = ", ".join(row["snippet"]["title"] for row in rows)
             outcome["message"] = f"Đã kết nối {names}. Bạn có thể quay lại app."
@@ -333,6 +438,9 @@ if __name__ == "__main__":
             pipe = os.fdopen(os.dup(sys.stdin.fileno()), "rb", buffering=0) if manual else None
             result["channels"] = authorize(request.get("email", "").strip(), request.get("expected"),
                                            pipe, request.get("wait_seconds", 300))
+        elif command == "sync-profiles":
+            payload = json.loads(sys.stdin.read() or "{}")
+            result = sync_profiles(payload.get("channels"))
         elif command == "disconnect":
             channel_id = json.load(sys.stdin)["channel"]
             profile_path(channel_id).unlink(missing_ok=True)

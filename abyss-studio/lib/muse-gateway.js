@@ -9,10 +9,10 @@ const base='http://127.0.0.1:18610';
 let session='',sessionAt=0;
 let verifiedClip='',verifiedSignature='';
 let autoWakePromise=null,lastAutoWakeAt=0;
-async function ensureGatewayOnline(){
+export async function ensureGatewayOnline({force = false} = {}){
  if(process.env.ABYSS_DISABLE_AUTO_MUSE==='1'||process.env.NODE_TEST_CONTEXT)return false;
  if(autoWakePromise)return autoWakePromise;
- if(Date.now()-lastAutoWakeAt<25000)return false;
+ if(!force&&Date.now()-lastAutoWakeAt<25000)return false;
  const script=path.join(root,'scripts','muse-gateway.mjs');
  if(!fs.existsSync(script))return false;
  lastAutoWakeAt=Date.now();
@@ -28,6 +28,17 @@ async function ensureGatewayOnline(){
   return false;
  })().finally(()=>{autoWakePromise=null;});
  return autoWakePromise;
+}
+export async function quickGatewayProbe({timeoutMs = 1800} = {}){
+ let vpnMeta=null;try{vpnMeta=JSON.parse(fs.readFileSync(path.join(data,'muse-vpn/runtime.json'),'utf8'));}catch{}
+ try{
+  const r=await fetch(base+'/healthz',{redirect:'error',signal:AbortSignal.timeout(timeoutMs)});
+  if(!r.ok)return{running:false,url:base,vpn:vpnMeta?.active?vpnMeta:null,error:'HTTP '+r.status};
+  const health=await r.json().catch(()=>({ok:true}));
+  return{running:true,url:base,health,vpn:vpnMeta?.active?{active:true,http_proxy:vpnMeta.http_proxy,country_code:vpnMeta.country_code,city:vpnMeta.city,exit_ip:vpnMeta.exit_ip}:null};
+ }catch(err){
+  return{running:false,url:base,vpn:vpnMeta?.active?{active:true,http_proxy:vpnMeta.http_proxy,country_code:vpnMeta.country_code,city:vpnMeta.city,exit_ip:vpnMeta.exit_ip}:null,error:err.message};
+ }
 }
 function preflight(){
  const attempts=['v2','v1'].map(v=>path.join(root,'production/backend-preflight/api-20261116-'+v));

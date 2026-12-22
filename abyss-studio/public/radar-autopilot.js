@@ -28,7 +28,20 @@ async function postJSON(url, body) {
   return doc;
 }
 
-export function mountRadarAutopilot({getChannel, switchChannel}) {
+const NODE_LABELS = {
+  'laptop-burst': 'Laptop',
+  'pc-247-hub': 'PC 24/7',
+  'hybrid': '2 máy (Hybrid)',
+  'any': 'Linh hoạt',
+  'local': 'Cục bộ',
+};
+
+function shortDateVi(iso) {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return '—';
+  return new Intl.DateTimeFormat('vi-VN', {day: '2-digit', month: '2-digit', year: 'numeric'}).format(new Date(iso));
+}
+
+export function mountRadarAutopilot({getChannel, switchChannel, channelManagerUI = null, getActiveChannels = null}) {
   const portfolioSection = document.getElementById('portfolio');
   const dailyRadarCard = document.getElementById('daily-radar-card');
   const workflowStudioCard = document.getElementById('channel-workflow-studio');
@@ -36,6 +49,9 @@ export function mountRadarAutopilot({getChannel, switchChannel}) {
 
   let radarScopeMode = 'channel'; // 'channel' | 'all' | '_new-niches'
   let latestRadarCache = null;
+  let latestPortfolioData = null;
+  let latestSchedulerData = null;
+  let portfolioFilter = 'all';
   let lastWorkflowChannel = '';
   let workflowDirty = false;
   let activeEvidenceState = null;
@@ -144,8 +160,17 @@ export function mountRadarAutopilot({getChannel, switchChannel}) {
 
       const defaultTarget = slug === '_new-niches' ? (getChannel() || 'abyss-fieldnotes') : slug;
       const defaultScope = v.code === 'new_channel_or_series' ? 'new_channel_seed' : 'single_episode';
-      const channelOpts = ['abyss-fieldnotes', 'weather-casebook', 'second-bell', 'pip-and-plunk', 'robolox']
-        .map(c => `<option value="${c}"${c === defaultTarget ? ' selected' : ''}>${c}</option>`).join('');
+      const liveChannels = (typeof getActiveChannels === 'function' ? getActiveChannels() : null)
+        || latestPortfolioData?.channels
+        || [];
+      const optionRows = liveChannels.length
+        ? liveChannels.filter(c => c.slug || /^[a-z0-9-]+$/.test(c.id || '')).map(c => ({
+            value: c.slug || c.id,
+            label: (c.title || c.name || c.slug || c.id) + (c.slug && (c.title || c.name) !== c.slug ? ` (${c.slug})` : ''),
+          }))
+        : ['abyss-fieldnotes', 'weather-casebook', 'drama-action', 'second-bell', 'pip-and-plunk', 'robolox'].map(c => ({value: c, label: c}));
+      const channelOpts = optionRows
+        .map(c => `<option value="${esc(c.value)}"${c.value === defaultTarget ? ' selected' : ''}>${esc(c.label)}</option>`).join('');
 
       if (footEl) {
         footEl.innerHTML = keyObj.launched
@@ -214,91 +239,389 @@ export function mountRadarAutopilot({getChannel, switchChannel}) {
     el.classList.toggle('is-error', Boolean(isErr && msg));
   };
 
+  const SCHED_ACTION_LABELS = {
+    prepare_due: {label: 'Cần chuẩn bị', cls: 'b-scheduled'},
+    resume_checkpoint: {label: 'Nối tiếp CP', cls: 'b-local'},
+    skip_ready: {label: 'Sẵn sàng đăng', cls: 'b-public'},
+    awaiting_review: {label: 'Chờ duyệt G2', cls: 'b-scheduled'},
+    awaiting_hitl: {label: 'Chờ duyệt HITL', cls: 'b-scheduled'},
+    skip_already_checked: {label: 'Đã check hôm nay', cls: 'b-public'},
+    skip_not_due: {label: 'Chưa tới lịch', cls: ''},
+    skip_paused: {label: 'Tạm dừng', cls: ''},
+  };
+
+  async function refreshSchedulerStatus(forceTasks = false) {
+    const card = document.getElementById('portfolio-scheduler-card');
+    if (!card) return;
+    try {
+      const res = await fetch(`/api/scheduler/status${forceTasks ? '?refresh=1' : ''}`, {cache: 'no-store'});
+      if (!res.ok) return;
+      const doc = await res.json();
+      latestSchedulerData = doc;
+      renderSchedulerCard(doc);
+    } catch {}
+  }
+
+  function renderSchedulerCard(doc) {
+    const metaEl = document.getElementById('sched2-meta');
+    const machinesEl = document.getElementById('sched2-machines');
+    const cliEl = document.getElementById('sched2-cli-list');
+    if (!machinesEl) return;
+
+    const lockText = doc.gpuLock?.locked
+      ? `ĐANG KHÓA GPU (PID ${doc.gpuLock.lock?.pid || '?'})`
+      : 'Khóa 1-GPU: Rảnh';
+    const museText = doc.muse?.running
+      ? `Muse + VPN ${doc.muse?.vpn?.country_code || 'ON'} sẵn sàng`
+      : 'Muse: Tự đánh thức khi thiếu gói';
+    if (metaEl) {
+      metaEl.textContent = `Máy hiện tại: ${doc.localNode} (${doc.activeProfile}) · ${lockText} · ${museText}`;
+    }
+
+    const winTasks = doc.windowsTasks?.tasks || {};
+    const machineOrder = [
+      {key: 'laptop-burst', title: 'Laptop · At Logon + Catch-up', badge: 'laptop-burst', dispatchLabel: 'Chuẩn bị'},
+      {key: 'pc-247-hub', title: 'PC 24/7 · Overnight Single-GPU Queue', badge: 'pc-247-hub', dispatchLabel: 'Đẩy PC 24/7'},
+    ];
+
+    morphHTML(machinesEl, machineOrder.map(m => {
+      const block = doc.machines?.[m.key] || {items: [], queue: [], summary: {}, profile: {}};
+      const taskName = block.profile?.taskName || '';
+      const winInfo = taskName ? winTasks[taskName] : null;
+      const isLocal = String(doc.localNode || '').toLowerCase() === m.key
+        || (m.key === 'laptop-burst' && !String(doc.localNode || '').toLowerCase().includes('pc-247') && doc.localRole !== 'hybrid' && doc.localRole !== 'hub');
+      const taskChip = winInfo?.installed
+        ? `<span class="badge b-public">Task Windows: ${esc(winInfo.state || 'Ready')}</span>`
+        : (isLocal ? '<span class="badge">Chưa cài Task Windows</span>' : '<span class="badge">Cài trên PC 24/7</span>');
+      const rows = (block.items || []).map(it => {
+        const st = SCHED_ACTION_LABELS[it.action] || {label: it.action, cls: ''};
+        const slotText = it.nextDate ? `${it.nextShortDate || it.nextDate} · ${it.slotLabel}` : 'Đăng tay / Tạm dừng';
+        const btnText = isLocal ? 'Chuẩn bị ngay' : m.dispatchLabel;
+        return `<div class="sched2-row">
+          <div class="sched2-row-info">
+            <div class="sched2-row-title"><strong>${esc(it.title)}</strong> <code>${esc(it.slug)}</code></div>
+            <small>${esc(slotText)} · ${esc(it.reason)}</small>
+          </div>
+          <div class="sched2-row-act">
+            <span class="badge ${st.cls}">${esc(st.label)}</span>
+            <button type="button" data-sched-run="${esc(it.slug)}" data-sched-node="${esc(m.key)}" title="${esc(btnText + ' cho ' + it.title)}">${esc(btnText)}</button>
+          </div>
+        </div>`;
+      }).join('') || '<p class="empty">Chưa có kênh nào phân bổ cho máy này.</p>';
+
+      return `<div class="sched2-machine-box${isLocal ? ' is-local' : ''}">
+        <div class="sched2-machine-head">
+          <div>
+            <h3>${esc(m.title)}</h3>
+            <small>${esc(block.profile?.windowNote || '')}</small>
+          </div>
+          <div class="pf-badges">
+            ${isLocal ? '<span class="badge b-local">Máy này</span>' : '<span class="badge">Tailscale Fleet</span>'}
+            ${taskChip}
+            <span class="badge ${block.queue?.length ? 'b-scheduled' : 'b-public'}">${block.queue?.length || 0} cần chạy</span>
+          </div>
+        </div>
+        <div class="sched2-rows">${rows}</div>
+      </div>`;
+    }).join(''));
+
+    if (cliEl) {
+      const cmds = doc.cliExamples || [
+        'abyss status',
+        'abyss channel sync',
+        'abyss schedule check',
+        'abyss run robolox --node pc-247-hub',
+      ];
+      morphHTML(cliEl, cmds.map(c => `<button type="button" class="sched2-cli-chip" data-copy-cli="${esc('.\\abyss-studio\\abyss.cmd ' + c.replace(/^abyss\s+/, ''))}" title="Bấm để chép lệnh"><code>${esc(c)}</code><span>Chép</span></button>`).join(''));
+    }
+  }
+
   /* ----------------------------------------------------------------------
-   * 1. 5-Channel Portfolio Matrix & Autopilot Master Control (#portfolio)
+   * 1. Multi-Channel Portfolio Matrix, Schedule & Channel Manager v2 (#portfolio)
    * ---------------------------------------------------------------------- */
   async function refreshPortfolio() {
     if (!portfolioSection) return;
     try {
-      const res = await fetch('/api/autopilot/portfolio', {cache: 'no-store'});
-      if (!res.ok) throw new Error(`Không đọc được ma trận 5 kênh (${res.status})`);
+      const [res] = await Promise.all([
+        fetch('/api/autopilot/portfolio', {cache: 'no-store'}),
+        refreshSchedulerStatus(false),
+      ]);
+      if (!res.ok) throw new Error(`Không đọc được bảng quản lý đa kênh (${res.status})`);
       const data = await res.json();
+      latestPortfolioData = data;
       renderPortfolio(data);
     } catch (err) {
       setMsg('portfolio-feedback', err.message, true);
     }
   }
 
+  function formatNextSlot(ch) {
+    const s = ch.schedule_summary;
+    if (!s || !s.enabled) return 'Đăng tay linh hoạt';
+    if (s.dueToday) return `Hôm nay · ${s.nextSlotLabel || '1 Video'}${s.publishTimeVn ? ' (' + s.publishTimeVn + ')' : ''}`;
+    if (s.dueTomorrow) return `Ngày mai · ${s.nextSlotLabel || '1 Video'}${s.publishTimeVn ? ' (' + s.publishTimeVn + ')' : ''}`;
+    if (s.waitingStart && s.startDate) {
+      return `Bắt đầu ${s.nextShortDate || s.startDate} · ${s.nextSlotLabel || '1 Video'}`;
+    }
+    if (s.nextShortDate) {
+      return `${s.nextShortDate} (còn ${s.daysUntilNext} ngày) · ${s.nextSlotLabel || '1 Video'}`;
+    }
+    return s.cadenceLabel || 'Đăng tay linh hoạt';
+  }
+
+  function formatLastPub(ch) {
+    if (!ch.last_published_at) return 'Chưa có bài công khai';
+    if (ch.days_since_last_publish === 0) return 'Đăng hôm nay';
+    if (ch.days_since_last_publish === 1) return 'Đăng hôm qua';
+    if (ch.days_since_last_publish != null) return `Đăng ${ch.days_since_last_publish} ngày trước`;
+    return `Đăng ${shortDateVi(ch.last_published_at)}`;
+  }
+
   function renderPortfolio(data) {
     const kpisEl = document.getElementById('portfolio-kpis');
     const gridEl = document.getElementById('portfolio-grid');
     const cycleEl = document.getElementById('portfolio-cycle-meta');
+    const unboundEl = document.getElementById('portfolio-unbound-banner');
+    const calEl = document.getElementById('portfolio-calendar-7d');
+    const archivedEl = document.getElementById('portfolio-archived-wrap');
+    const navBadge = document.getElementById('portfolio-nav-badge');
     if (!kpisEl || !gridEl) return;
 
+    const channels = data.channels || [];
+    const archived = data.archived_channels || [];
+    const unbound = data.unbound_youtube || [];
     const t = data.totals || {};
+
+    if (navBadge) {
+      navBadge.textContent = String(channels.length);
+      navBadge.hidden = channels.length === 0;
+    }
+
     morphHTML(kpisEl, [
-      `<div class="kpi" id="pk-ch"><strong>${fmt(t.channels || 0)}</strong><small>Kênh đang quản trị · ${fmt(t.semi_auto_channels || 0)} kênh bật Auto</small></div>`,
-      `<div class="kpi" id="pk-ap"><strong>${fmt(t.pending_approvals || 0)}</strong><small>Mục chờ duyệt (Gate 1 / Gate 2)</small></div>`,
-      `<div class="kpi" id="pk-brk"><strong>${fmt(t.breakout_keys || 0)}</strong><small>Key đột phá hôm nay (${esc(data.radar_day || 'chưa quét')})</small></div>`,
-      `<div class="kpi" id="pk-opt"><strong>${fmt(t.pending_optimizations || 0)}</strong><small>Đề xuất tối ưu WORKFLOW.md chờ áp dụng</small></div>`,
+      `<div class="kpi" id="pk-ch"><strong>${fmt(t.channels || 0)}</strong><small>Kênh đang quản trị · ${fmt(t.youtube_authorized || 0)} đã nối OAuth YouTube</small></div>`,
+      `<div class="kpi" id="pk-due"><strong>${fmt(t.due_today || 0)} / ${fmt(t.due_tomorrow || 0)}</strong><small>Lịch đăng Hôm nay / Ngày mai (giờ VN)</small></div>`,
+      `<div class="kpi" id="pk-ready"><strong>${fmt(t.ready_to_post || 0)}</strong><small>Gói sẵn sàng đăng tay · ${fmt(t.pending_approvals || 0)} mục chờ duyệt</small></div>`,
+      `<div class="kpi" id="pk-opt"><strong>${fmt(t.breakout_keys || 0)}</strong><small>Key đột phá (${esc(data.radar_day || 'chưa quét')}) · ${fmt(archived.length)} kênh lưu trữ</small></div>`,
     ].join(''));
 
     if (cycleEl) {
       const lc = data.last_cycle;
       cycleEl.textContent = lc
         ? `Chu kỳ Auto gần nhất: ${new Date(lc.finished_at).toLocaleString('vi-VN')} · ${lc.channels_processed} kênh · Radar ${data.radar_day || '—'}`
-        : `Chưa chạy Chu kỳ Auto hôm nay · Radar mới nhất: ${data.radar_day || 'chưa có'}`;
+        : `Đang theo dõi ${channels.length} kênh hoạt động · Radar mới nhất: ${data.radar_day || 'chưa quét'}`;
     }
 
-    morphHTML(gridEl, (data.channels || []).map(ch => {
-      const modeOpts = ['semi_auto', 'manual', 'overnight_pilot'].map(m =>
-        `<option value="${m}"${ch.mode === m ? ' selected' : ''}>${esc(MODE_LABELS[m])}</option>`
-      ).join('');
-      const prioCls = ch.priority_kind === 'approval' ? 'prio-approval'
-        : ch.priority_kind === 'optimize' ? 'prio-opt'
-          : ch.priority_kind === 'radar' ? 'prio-radar' : 'prio-normal';
-      const keyBlock = ch.top_key
-        ? `<div class="pf-key">
-             <span class="score-pill ${ch.top_key.score >= 72 ? 'score-high' : ch.top_key.score >= 58 ? 'score-mid' : ''}">${ch.top_key.score}</span>
-             <span class="pf-key-text" title="${esc(ch.top_key.keyword)}">${esc(ch.top_key.keyword)}</span>
-             ${ch.top_key.launched ? '<span class="badge b-public">Đã lập</span>' : ''}
-           </div>`
-        : '<div class="pf-key"><small>Chưa quét Radar Key hôm nay</small></div>';
-
-      return `<article class="card pf-card" id="pf-${esc(ch.slug)}">
-        <div class="pf-head">
-          <div>
-            <h3>${esc(ch.name)}</h3>
-            <small>${esc(ch.engine_label)}</small>
+    // Unbound YouTube OAuth banner (e.g. newly authorized channel like reukechuyen!)
+    if (unboundEl) {
+      unboundEl.hidden = unbound.length === 0;
+      if (unbound.length > 0) {
+        const unlinkedWorkspaces = channels.filter(c => !c.youtube_id && !c.fixed_youtube);
+        const wsOpts = unlinkedWorkspaces.map(w => `<option value="${esc(w.slug)}">${esc(w.name)} (${esc(w.slug)})</option>`).join('');
+        morphHTML(unboundEl, `
+          <div class="cm2-unbound-head">
+            <div>
+              <p class="overline">PHÁT HIỆN KÊNH YOUTUBE VỪA OAUTH CHƯA GẮN VÀO XƯỞNG</p>
+              <h3>${unbound.length} kênh YouTube đã cấp quyền sẵn sàng đồng bộ tên thật</h3>
+            </div>
           </div>
-          <select class="pf-mode-select" data-pf-mode="${esc(ch.slug)}" aria-label="Chế độ Auto cho ${esc(ch.name)}">${modeOpts}</select>
-        </div>
-        <div class="pf-badges">
-          <span class="badge b-local">${esc(ch.episode)}</span>
-          <span class="badge">${esc(ch.owner_node)}</span>
-          ${ch.youtube_authorized ? '<span class="badge b-public">YouTube API</span>' : '<span class="badge">Chưa gắn API</span>'}
-          ${ch.pending_approvals > 0 ? `<span class="badge b-scheduled">${ch.pending_approvals} chờ duyệt</span>` : ''}
-          ${ch.pending_optimizations > 0 ? `<span class="badge b-scheduled">${ch.pending_optimizations} tối ưu</span>` : ''}
-        </div>
-        <p class="pf-ep-title">${esc(ch.title || 'Chưa có tiêu đề tập hiện hành')}</p>
-        <div class="pf-stats">
-          <span><b>${fmt(ch.public_videos)}</b> video công khai</span>
-          <span>Trung vị: <b>${ch.median_views != null ? fmt(ch.median_views) : '—'}</b></span>
-          <span>Bìa ưu tiên: <b>${esc(ch.best_archetype || '—')}</b></span>
-          <span><b>${fmt(ch.open_tasks)}</b> việc mở</span>
-        </div>
-        ${keyBlock}
-        <div class="pf-priority ${prioCls}">
-          <small>ƯU TIÊN #1 HÔM NAY</small>
-          <span>${esc(ch.priority_action)}</span>
-        </div>
-        <div class="pf-actions">
-          <button type="button" data-pf-open="${esc(ch.slug)}" data-pf-hash="overview">Vào kênh</button>
-          <button type="button" data-pf-open="${esc(ch.slug)}" data-pf-hash="radar">Radar Key</button>
-          <button type="button" data-pf-open="${esc(ch.slug)}" data-pf-hash="pipeline">Tối ưu quy trình</button>
-        </div>
-      </article>`;
-    }).join(''));
+          <div class="cm2-unbound-list">
+            ${unbound.map(u => `
+              <div class="cm2-unbound-row">
+                <div class="cm2-unbound-info">
+                  <strong>${esc(u.title)}</strong>
+                  <code>${esc(u.handle || u.id)}</code>
+                </div>
+                <div class="cm2-unbound-actions">
+                  ${wsOpts ? `<select class="cm2-bind-select" data-bind-select="${esc(u.id)}" aria-label="Chọn kênh xưởng để gắn ${esc(u.title)}">${wsOpts}</select>
+                    <button type="button" class="btn-primary" data-bind-yt="${esc(u.id)}">Gắn vào kênh này</button>` : ''}
+                  <button type="button" data-create-from-yt="${esc(u.id)}" data-yt-title="${esc(u.title)}" data-yt-handle="${esc(u.handle || '')}">+ Tạo không gian kênh mới</button>
+                </div>
+              </div>`).join('')}
+          </div>`);
+      }
+    }
+
+    // 7-day publishing calendar
+    if (calEl) {
+      const days = data.calendar_7d || [];
+      morphHTML(calEl, days.map(day => {
+        const slotsHtml = (day.items || []).length
+          ? day.items.map(slot => {
+              const dotCls = slot.readiness === 'ready_to_post' ? 'is-ready'
+                : slot.readiness === 'ready_review' ? 'is-review' : 'is-work';
+              const nodeLbl = NODE_LABELS[slot.assignedNode] || slot.assignedNode || 'Laptop';
+              return `<button type="button" class="cm2-cal-slot" data-color="${esc(slot.color || 'sea')}" data-pf-open="${esc(slot.id)}" data-pf-hash="${slot.readiness === 'ready_to_post' ? 'posting' : 'overview'}" title="${esc(slot.title + ' · ' + slot.slotLabel + ' · ' + slot.readinessLabel)}">
+                <span class="cm2-cal-slot-top"><i class="cm2-dot ${dotCls}"></i><strong>${esc(slot.title)}</strong></span>
+                <span class="cm2-cal-slot-meta"><span>${esc(slot.slotLabel)}</span><em>${esc(nodeLbl)}</em></span>
+              </button>`;
+            }).join('')
+          : '<span class="cm2-cal-empty">Trống lịch</span>';
+        return `<div class="cm2-cal-day${day.isToday ? ' is-today' : ''}${day.isTomorrow ? ' is-tomorrow' : ''}">
+          <div class="cm2-cal-day-head"><strong>${esc(day.label)}</strong><small>${esc(day.shortDate)}</small></div>
+          <div class="cm2-cal-slots">${slotsHtml}</div>
+        </div>`;
+      }).join(''));
+    }
+
+    // Filter counts
+    const counts = {
+      all: channels.length,
+      due: channels.filter(c => c.schedule_summary?.dueToday || c.schedule_summary?.dueTomorrow).length,
+      ready: channels.filter(c => c.posting_ready).length,
+      'laptop-burst': channels.filter(c => (c.assigned_node || c.owner_node) === 'laptop-burst').length,
+      'pc-247-hub': channels.filter(c => (c.assigned_node || c.owner_node) === 'pc-247-hub').length,
+      archived: archived.length,
+    };
+    for (const [key, val] of Object.entries(counts)) {
+      const span = portfolioSection.querySelector(`[data-pf-count="${key}"]`);
+      if (span) span.textContent = String(val);
+    }
+    for (const pill of portfolioSection.querySelectorAll('[data-pf-filter]')) {
+      pill.setAttribute('aria-pressed', String(pill.dataset.pfFilter === portfolioFilter));
+    }
+
+    const showOnlyArchived = portfolioFilter === 'archived';
+    gridEl.hidden = showOnlyArchived;
+
+    if (!showOnlyArchived) {
+      const filtered = channels.filter(ch => {
+        if (portfolioFilter === 'due') return Boolean(ch.schedule_summary?.dueToday || ch.schedule_summary?.dueTomorrow);
+        if (portfolioFilter === 'ready') return Boolean(ch.posting_ready);
+        if (portfolioFilter === 'laptop-burst' || portfolioFilter === 'pc-247-hub') {
+          return (ch.assigned_node || ch.owner_node) === portfolioFilter;
+        }
+        return true;
+      });
+
+      morphHTML(gridEl, filtered.length ? filtered.map(ch => {
+        const modeOpts = ['semi_auto', 'manual', 'overnight_pilot'].map(m =>
+          `<option value="${m}"${ch.mode === m ? ' selected' : ''}>${esc(MODE_LABELS[m])}</option>`
+        ).join('');
+        const prioCls = ch.priority_kind === 'ready' ? 'prio-radar'
+          : ch.priority_kind === 'approval' ? 'prio-approval'
+            : ch.priority_kind === 'optimize' ? 'prio-opt'
+              : ch.priority_kind === 'radar' ? 'prio-radar' : 'prio-normal';
+        const nodeLabel = NODE_LABELS[ch.assigned_node || ch.owner_node] || ch.assigned_node || ch.owner_node || 'Laptop';
+        const readyBadgeCls = ch.manual_ready_tone === 'public' ? 'b-public'
+          : ch.manual_ready_tone === 'scheduled' ? 'b-scheduled'
+            : ch.manual_ready_tone === 'local' ? 'b-local' : '';
+        const localDiff = ch.local_name && ch.local_name.trim().toLowerCase() !== ch.name.trim().toLowerCase();
+        const dueCls = ch.schedule_summary?.dueToday ? 'is-today' : (ch.schedule_summary?.dueTomorrow ? 'is-tomorrow' : '');
+
+        const keyBlock = ch.top_key
+          ? `<div class="pf-key">
+               <span class="score-pill ${ch.top_key.score >= 72 ? 'score-high' : ch.top_key.score >= 58 ? 'score-mid' : ''}">${ch.top_key.score}</span>
+               <span class="pf-key-text" title="${esc(ch.top_key.keyword)}">${esc(ch.top_key.keyword)}</span>
+               ${ch.top_key.launched ? '<span class="badge b-public">Đã lập</span>' : ''}
+             </div>`
+          : '';
+
+        const studioAction = ch.youtube_id
+          ? `<a class="cm2-action-link" href="${esc(ch.studio_upload_url || ch.studio_url)}" target="_blank" rel="noopener noreferrer">YouTube Studio ↗</a>`
+          : `<button type="button" data-pf-open="${esc(ch.slug)}" data-pf-hash="analytics">Gắn YouTube</button>`;
+
+        const reviewAction = ch.review_url
+          ? `<a class="cm2-action-link" href="${esc(ch.review_url)}" target="_blank" rel="noopener">Phòng duyệt ↗</a>`
+          : `<button type="button" data-pf-open="${esc(ch.slug)}" data-pf-hash="review">Phòng duyệt</button>`;
+
+        return `<article class="card pf-card cm2-card" id="pf-${esc(ch.slug)}" data-color="${esc(ch.color || 'sea')}">
+          <div class="pf-head">
+            <div class="cm2-card-id">
+              <div class="cm2-card-title-line">
+                <h3>${esc(ch.name)}</h3>
+                <code class="cm2-slug-chip" title="Thư mục cục bộ: production/channels/${esc(ch.slug)}">${esc(ch.slug)}</code>
+              </div>
+              <small class="cm2-card-sub">
+                ${ch.youtube_handle ? `<span>${esc(ch.youtube_handle)}</span> · ` : ''}
+                ${localDiff ? `<span>Tên cục bộ: ${esc(ch.local_name)}</span> · ` : ''}
+                <span>${esc(ch.engine_label)}</span>
+              </small>
+            </div>
+            <select class="pf-mode-select" data-pf-mode="${esc(ch.slug)}" aria-label="Chế độ Auto cho ${esc(ch.name)}">${modeOpts}</select>
+          </div>
+
+          <div class="pf-badges">
+            <span class="badge b-local">${esc(ch.episode)}</span>
+            <span class="badge ${readyBadgeCls}">${esc(ch.manual_ready_label || 'Đang chuẩn bị')}</span>
+            <span class="badge">${esc(nodeLabel)}</span>
+            ${ch.youtube_authorized
+              ? '<span class="badge b-public">YouTube OAuth</span>'
+              : (ch.youtube_id ? '<span class="badge b-scheduled">Chưa cấp quyền OAuth</span>' : '<span class="badge">Chưa gắn YouTube</span>')}
+            ${ch.pending_approvals > 0 ? `<span class="badge b-scheduled">${ch.pending_approvals} chờ duyệt</span>` : ''}
+            ${ch.pending_optimizations > 0 ? `<span class="badge b-scheduled">${ch.pending_optimizations} tối ưu</span>` : ''}
+          </div>
+
+          <div class="cm2-schedule-strip ${dueCls}">
+            <div>
+              <small>NHỊP ĐĂNG</small>
+              <strong>${esc(ch.schedule_summary?.cadenceLabel || 'Đăng tay linh hoạt')}</strong>
+            </div>
+            <div>
+              <small>SUẤT KẾ TIẾP</small>
+              <strong>${esc(formatNextSlot(ch))}</strong>
+            </div>
+            <div>
+              <small>BÀI GẦN NHẤT</small>
+              <span>${esc(formatLastPub(ch))}</span>
+            </div>
+          </div>
+
+          <p class="pf-ep-title">${esc(ch.title || 'Chưa có tiêu đề tập hiện hành')}</p>
+
+          <div class="pf-stats">
+            <span><b>${fmt(ch.public_videos)}</b> video công khai</span>
+            ${ch.subscriber_count != null ? `<span><b>${fmt(ch.subscriber_count)}</b> đăng ký</span>` : ''}
+            <span>Trung vị: <b>${ch.median_views != null ? fmt(ch.median_views) : '—'}</b></span>
+            <span><b>${fmt(ch.open_tasks)}</b> việc mở</span>
+          </div>
+
+          ${keyBlock}
+
+          <div class="pf-priority ${prioCls}">
+            <small>ƯU TIÊN #1 HÔM NAY</small>
+            <span>${esc(ch.priority_action)}</span>
+          </div>
+
+          <div class="pf-actions cm2-card-actions">
+            ${ch.posting_ready
+              ? `<button type="button" class="btn-primary" data-pf-open="${esc(ch.slug)}" data-pf-hash="posting">Gói đăng tay (${esc(ch.posting_episode || ch.episode)})</button>`
+              : `<button type="button" data-pf-open="${esc(ch.slug)}" data-pf-hash="posting">Gói đăng tay</button>`}
+            ${reviewAction}
+            ${studioAction}
+            <button type="button" data-pf-open="${esc(ch.slug)}" data-pf-hash="overview">Vào kênh</button>
+            <button type="button" data-pf-edit="${esc(ch.slug)}" title="Chỉnh sửa thông tin kênh, máy phụ trách &amp; lịch đăng">⚙ Lịch &amp; kênh</button>
+            <button type="button" class="cm2-btn-subtle-danger" data-pf-retire="${esc(ch.slug)}" title="Lưu trữ hoặc gỡ kênh an toàn (không xóa MP4)">Lưu trữ / Xóa</button>
+          </div>
+        </article>`;
+      }).join('') : '<article class="card"><p class="empty">Không có kênh nào khớp bộ lọc đang chọn.</p></article>');
+    }
+
+    // Archived channels section
+    if (archivedEl) {
+      archivedEl.hidden = !showOnlyArchived && archived.length === 0;
+      if (!archivedEl.hidden) {
+        morphHTML(archivedEl, `
+          <div class="card-head">
+            <div>
+              <h2>Kênh đã lưu trữ (${archived.length})</h2>
+              <p class="sub">Các kênh này đã ẩn khỏi lịch chạy Auto và danh sách hoạt động. Toàn bộ tệp MP4 &amp; checkpoint trong <code>production/</code> được bảo toàn 100%.</p>
+            </div>
+          </div>
+          ${archived.length ? `<div class="cm2-archived-list">
+            ${archived.map(a => `
+              <div class="cm2-archived-row">
+                <div>
+                  <strong>${esc(a.name)}</strong> ${a.slug ? `<code class="cm2-slug-chip">${esc(a.slug)}</code>` : ''}
+                  <small class="meta">Tập gần nhất: ${esc(a.episode || '—')} · Lưu trữ ngày ${esc(shortDateVi(a.archived_at))}${a.archived_reason ? ' · ' + esc(a.archived_reason) : ''}</small>
+                </div>
+                <div class="pf-toolbar">
+                  <button type="button" class="btn-primary" data-pf-restore="${esc(a.id)}">Khôi phục kênh</button>
+                  <button type="button" class="cm2-btn-subtle-danger" data-pf-delete="${esc(a.id)}">Gỡ khỏi App</button>
+                </div>
+              </div>`).join('')}
+          </div>` : '<p class="empty">Chưa có kênh nào đang ở trạng thái lưu trữ.</p>'}`);
+      }
+    }
   }
 
   /* ----------------------------------------------------------------------
@@ -502,16 +825,87 @@ export function mountRadarAutopilot({getChannel, switchChannel}) {
    * ---------------------------------------------------------------------- */
   if (portfolioSection) {
     portfolioSection.addEventListener('click', async e => {
+      const filterBtn = e.target.closest('[data-pf-filter]');
+      if (filterBtn) {
+        portfolioFilter = filterBtn.dataset.pfFilter || 'all';
+        if (latestPortfolioData) renderPortfolio(latestPortfolioData);
+        return;
+      }
       const openBtn = e.target.closest('[data-pf-open]');
       if (openBtn) {
         switchChannel(openBtn.dataset.pfOpen, openBtn.dataset.pfHash || 'overview');
+        return;
+      }
+      const editBtn = e.target.closest('[data-pf-edit]');
+      if (editBtn && channelManagerUI) {
+        channelManagerUI.openEditModal(editBtn.dataset.pfEdit);
+        return;
+      }
+      const retireBtn = e.target.closest('[data-pf-retire]');
+      if (retireBtn && channelManagerUI) {
+        channelManagerUI.openRetireModal(retireBtn.dataset.pfRetire, 'archive');
+        return;
+      }
+      const deleteBtn = e.target.closest('[data-pf-delete]');
+      if (deleteBtn && channelManagerUI) {
+        channelManagerUI.openRetireModal(deleteBtn.dataset.pfDelete, 'delete');
+        return;
+      }
+      const restoreBtn = e.target.closest('[data-pf-restore]');
+      if (restoreBtn && channelManagerUI) {
+        restoreBtn.disabled = true;
+        try {
+          await channelManagerUI.restoreChannel(restoreBtn.dataset.pfRestore);
+          await refreshPortfolio();
+        } finally {
+          restoreBtn.disabled = false;
+        }
+        return;
+      }
+      const bindBtn = e.target.closest('[data-bind-yt]');
+      if (bindBtn && channelManagerUI) {
+        const ytId = bindBtn.dataset.bindYt;
+        const sel = portfolioSection.querySelector(`[data-bind-select="${CSS.escape(ytId)}"]`);
+        if (sel?.value) {
+          bindBtn.disabled = true;
+          try {
+            await channelManagerUI.bindYoutubeToWorkspace(sel.value, ytId);
+            await refreshPortfolio();
+          } finally {
+            bindBtn.disabled = false;
+          }
+        }
+        return;
+      }
+      const createFromYtBtn = e.target.closest('[data-create-from-yt]');
+      if (createFromYtBtn && channelManagerUI) {
+        channelManagerUI.openCreateModal({
+          youtubeId: createFromYtBtn.dataset.createFromYt,
+          name: createFromYtBtn.dataset.ytTitle,
+          handle: createFromYtBtn.dataset.ytHandle,
+        });
+        return;
+      }
+      if (e.target.closest('#portfolio-add-channel') && channelManagerUI) {
+        channelManagerUI.openCreateModal();
+        return;
+      }
+      if (e.target.closest('#portfolio-sync-youtube') && channelManagerUI) {
+        const btn = e.target.closest('#portfolio-sync-youtube');
+        btn.disabled = true;
+        try {
+          await channelManagerUI.syncYoutubeNames();
+          await refreshPortfolio();
+        } finally {
+          btn.disabled = false;
+        }
         return;
       }
       if (e.target.closest('#portfolio-run-cycle')) {
         const btn = e.target.closest('#portfolio-run-cycle');
         btn.disabled = true;
         try {
-          setMsg('portfolio-feedback', 'Đang chạy Chu kỳ Auto (Daily Radar 5 kênh + Growth Compiler + AutoDream MEMORY.md + Đề xuất tối ưu + Gate 1)…');
+          setMsg('portfolio-feedback', 'Đang chạy Chu kỳ Auto (Daily Radar + Growth Compiler + AutoDream MEMORY.md + Đề xuất tối ưu + Gate 1)…');
           const r = await postJSON('/api/autopilot/cycle', {});
           const launched = Object.values(r.per_channel || {}).filter(x => x.proposal_launched).length;
           setMsg('portfolio-feedback', `Hoàn tất Chu kỳ Auto cho ${r.channels_processed} kênh · Lập mới ${launched} đề xuất Gate 1 chờ bạn duyệt.`);
@@ -524,7 +918,7 @@ export function mountRadarAutopilot({getChannel, switchChannel}) {
         const btn = e.target.closest('#portfolio-scan-radar');
         btn.disabled = true;
         try {
-          setMsg('portfolio-feedback', 'Đang quét YouTube Suggest & Đối thủ (0 USD) cho 5 kênh + Niche mới…');
+          setMsg('portfolio-feedback', 'Đang quét YouTube Suggest & Đối thủ (0 USD) cho tất cả kênh đang bật + Niche mới…');
           const r = await postJSON('/api/radar/scan', {channel: 'all'});
           setMsg('portfolio-feedback', `Quét xong Radar ngày ${r.day} cho ${(r.channels_scanned || []).length} mục.`);
           await refreshPortfolio();
@@ -536,6 +930,74 @@ export function mountRadarAutopilot({getChannel, switchChannel}) {
         const cmd = 'powershell -ExecutionPolicy Bypass -File .\\abyss-studio\\scripts\\install-daily-autopilot.ps1 -Time 07:30';
         try { await navigator.clipboard?.writeText(cmd); } catch {}
         setMsg('portfolio-feedback', 'Đã chép lệnh cài lịch Windows Task Scheduler chạy tự động 07:30 mỗi sáng.');
+        return;
+      }
+      if (e.target.closest('#sched2-check-btn')) {
+        const btn = e.target.closest('#sched2-check-btn');
+        btn.disabled = true;
+        try {
+          setMsg('sched2-feedback', 'Đang kiểm tra lịch đăng 2 máy, trạng thái Muse VPN và Single-GPU Queue (Dry-Run)…');
+          const r = await postJSON('/api/scheduler/check', {});
+          const dueNames = (r.queue || []).map(q => q.title).join(', ');
+          setMsg('sched2-feedback', r.queue?.length
+            ? `[Dry-Run · ${r.profile}] Phát hiện ${r.queue.length} kênh cần chuẩn bị: ${dueNames}. Không dựng trùng các gói đã sẵn sàng.`
+            : `[Dry-Run · ${r.profile}] Tất cả kênh trên ${r.targetNode} đã sẵn sàng hoặc đang chờ bạn duyệt — không có suất bị thiếu!`);
+          await refreshSchedulerStatus(true);
+        } catch (err) { setMsg('sched2-feedback', err.message, true); }
+        finally { btn.disabled = false; }
+        return;
+      }
+      if (e.target.closest('#sched2-run-local-btn')) {
+        const btn = e.target.closest('#sched2-run-local-btn');
+        btn.disabled = true;
+        try {
+          setMsg('sched2-feedback', 'Đang chạy Auto Check & Catch-up cho máy hiện tại (tự bật wireproxy + Muse nếu thiếu gói, khóa hàng đợi 1 GPU)…');
+          const r = await postJSON('/api/scheduler/run', {execute: false});
+          setMsg('sched2-feedback', r.status === 'up_to_date'
+            ? `Tất cả kênh trên ${r.targetNode} đều đã đủ gói hoặc chờ duyệt (0 kênh cần chạy thêm).`
+            : `Hoàn tất Catch-up (${r.status}): đã xử lý ${r.processedCount ?? 0} kênh theo hàng đợi 1 GPU.`);
+          await refreshPortfolio();
+        } catch (err) { setMsg('sched2-feedback', err.message, true); }
+        finally { btn.disabled = false; }
+        return;
+      }
+      if (e.target.closest('#sched2-copy-laptop')) {
+        const cmd = latestSchedulerData?.profiles?.['laptop-catchup']?.installCommand
+          || 'powershell -ExecutionPolicy Bypass -File .\\abyss-studio\\scripts\\install-node-scheduler.ps1 -Profile laptop-catchup';
+        try { await navigator.clipboard?.writeText(cmd); } catch {}
+        setMsg('sched2-feedback', 'Đã chép lệnh cài lịch Laptop (At Logon +30s & dự phòng 08:15 VN).');
+        return;
+      }
+      if (e.target.closest('#sched2-copy-pc247')) {
+        const cmd = latestSchedulerData?.profiles?.['pc247-overnight']?.installCommand
+          || 'powershell -ExecutionPolicy Bypass -File .\\abyss-studio\\scripts\\install-node-scheduler.ps1 -Profile pc247-overnight -Time 01:00';
+        try { await navigator.clipboard?.writeText(cmd); } catch {}
+        setMsg('sched2-feedback', 'Đã chép lệnh cài lịch PC 24/7 (01:00 đêm · Single-GPU Queue).');
+        return;
+      }
+      const schedRunBtn = e.target.closest('[data-sched-run]');
+      if (schedRunBtn) {
+        const slug = schedRunBtn.dataset.schedRun;
+        const targetNode = schedRunBtn.dataset.schedNode;
+        schedRunBtn.disabled = true;
+        try {
+          setMsg('sched2-feedback', `Đang gửi tác vụ chuẩn bị kênh ${slug} tới ${targetNode}…`);
+          const r = await postJSON('/api/scheduler/run', {channel: slug, targetNode, force: true, execute: false});
+          if (r.dispatched === 'fleet_remote_hub' || r.dispatched === 'fleet_local_hub') {
+            setMsg('sched2-feedback', `Đã xếp việc chuẩn bị ${slug} sang hàng đợi Fleet của ${targetNode} (job ${r.job?.job_id || '—'}).`);
+          } else {
+            setMsg('sched2-feedback', `Đã hoàn tất kiểm tra & chuẩn bị ${slug} trên máy cục bộ (${r.status}).`);
+          }
+          await refreshPortfolio();
+        } catch (err) { setMsg('sched2-feedback', err.message, true); }
+        finally { schedRunBtn.disabled = false; }
+        return;
+      }
+      const copyCliBtn = e.target.closest('[data-copy-cli]');
+      if (copyCliBtn) {
+        const cmd = copyCliBtn.dataset.copyCli || '';
+        try { await navigator.clipboard?.writeText(cmd); } catch {}
+        setMsg('sched2-feedback', `Đã chép lệnh CLI: ${cmd}`);
       }
     });
 
@@ -691,7 +1153,7 @@ export function mountRadarAutopilot({getChannel, switchChannel}) {
   }
 
   // Subscribe to real-time SSE deltas
-  onStudioEvent(['radar', 'autopilot', 'growth', 'fleet'], () => {
+  onStudioEvent(['radar', 'autopilot', 'growth', 'fleet', 'channels', 'monitor', 'scheduler'], () => {
     if (document.hidden) return;
     if (portfolioSection && !portfolioSection.hidden) refreshPortfolio();
     if (dailyRadarCard && !document.getElementById('radar')?.hidden) refreshDailyRadar();

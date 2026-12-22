@@ -8,7 +8,7 @@ from importlib import import_module
 from pathlib import Path
 from urllib.parse import urlencode
 
-from youtube_account import CHANNEL, DATA_URL, GoogleError, access_token, atomic, connected_ids, http, items, profile_path
+from youtube_account import CHANNEL, DATA_URL, GoogleError, access_token, atomic, connected_ids, http, items, profile_path, snippet_metadata, update_profile_metadata
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data'
@@ -34,10 +34,16 @@ def read(file, default):
     return json.loads(file.read_text(encoding='utf-8-sig')) if file.exists() else default
 
 def api_inventory(token, channel):
-    owner = items(token, DATA_URL+'channels', dict(part='contentDetails,statistics', mine='true', maxResults=50))
+    owner = items(token, DATA_URL+'channels', dict(part='snippet,contentDetails,statistics', mine='true', maxResults=50))
     own = next((r for r in owner if r['id']==channel), None)
     if own is None:
         raise GoogleError('Tài khoản chưa cấp quyền đọc kênh này.')
+    meta = snippet_metadata(own)
+    try:
+        if meta.get('title'):
+            update_profile_metadata(channel, title=meta['title'], handle=meta.get('handle'), thumbnail=meta.get('thumbnail'))
+    except Exception:
+        pass
     uploads = own['contentDetails']['relatedPlaylists']['uploads']
     entries = items(token, DATA_URL+'playlistItems', dict(playlistId=uploads, part='contentDetails', maxResults=50))
     ids = list(dict.fromkeys(e['contentDetails']['videoId'] for e in entries))
@@ -57,7 +63,10 @@ def api_inventory(token, channel):
                              publishedAt=snippet['publishedAt'] if privacy=='public' else None,
                              scheduledAt=scheduled,views=int(views) if views is not None else None,
                              duration_s=duration_s,is_short=is_short))
-    return dict(source='api',videos=rows,statistics=own['statistics'])
+    return dict(source='api',videos=rows,statistics=own['statistics'],
+                channelTitle=meta.get('title') or None,
+                channelHandle=meta.get('handle') or None,
+                channelThumbnail=meta.get('thumbnail') or None)
 
 def public_inventory(channel):
     feed = DATA/'fieldnotes-feed.json' if channel==CHANNEL else OUT/(channel+'-feed.json')
@@ -68,7 +77,7 @@ def public_inventory(channel):
         latest=max(v['daily'].values(),key=lambda p:p['at'],default={})
         rows.append(dict(id=vid,title=v['title'],status='public' if v.get('seen')==doc['checked_at'] else 'archived',
                          publishedAt=v['published'],views=latest.get('views'),seen=v.get('seen')))
-    return dict(source='feed',videos=rows,statistics={})
+    return dict(source='feed',videos=rows,statistics={},channelTitle=doc.get('channel_title') or None)
 
 def reconcile(last, inventory, now, episodes):
     # Bind local episodes only to a stable ID or a unique exact title within this channel.
@@ -165,6 +174,10 @@ def observe(channel):
 
 if __name__=='__main__':
     ids=[CHANNEL,*connected_ids(),*read(DATA/'channel-links.json',{}).values()]
+    reg=read(DATA/'channel-registry.json',{})
+    for entry in (reg.get('channels') or {}).values():
+        if isinstance(entry,dict) and entry.get('youtubeId') and not entry.get('archived') and not entry.get('removedFromApp'):
+            ids.append(entry['youtubeId'])
     for cp in (ROOT/'production/channels').glob('*/checkpoint.json'):
         channel=read(cp,{}).get('youtube_channel_id')
         if channel: ids.append(channel)

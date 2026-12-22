@@ -7,52 +7,72 @@ import {root,dataRoot,data,production} from './config.js';
 import {fieldnotesSeries, readProductionJSON as read} from './production-index.js';
 import {dailyReport,youtubeStatus} from './youtube-dashboard.js';
 import {channelBoard} from './channel-board.js';
+import {channelManager} from './channel-manager.js';
 import {fieldnotesPlan} from './fieldnotes-plan.js';
 import {episodeProjects,videoResults,workplans} from './channel-workplan.js';
 import {publicLibrary} from './published-media.js';
 
 const run=promisify(execFile);
-const folder=path.join(production,'channels');
 const primary='UC0HHGW2X_MPmuB8CQ_HzV_Q';
 const pending=new Map(), attempts=new Map();
-let schedulerPromise, schedulerAt=0;
+let schedulerAt=0;
 const local=file=>typeof file==='string' && /^production\/(?:episodes|visual-lab)\/[\w/-]+\.(html|jpg|png|jpeg)$/.test(file) && fs.existsSync(path.join(dataRoot,file)) ? '/'+file:null;
 
 const linkFile=path.join(data,'channel-links.json');
-function profiles(){
-  const connected=youtubeStatus().channels;
-  const records=fs.readdirSync(folder,{withFileTypes:true}).filter(f=>f.isDirectory()).map(f=>read(path.join(folder,f.name,'checkpoint.json'))).filter(Boolean);
-  const saved=read(linkFile,{});
-  const board=channelBoard.read().channels;
-  const catalog=records.map(cp=>({id:cp.slug,title:cp.name,cp,boardId:board.find(b=>b.name===cp.name)?.id,fixed:!!cp.youtube_channel_id || cp.slug==='abyss-fieldnotes',yt:cp.youtube_channel_id || (cp.slug==='abyss-fieldnotes'?primary:saved[cp.slug])}));
-  for(const b of board)if(!catalog.some(c=>c.boardId===b.id))catalog.push({id:'board-'+b.id,title:b.name,boardId:b.id,yt:saved['board-'+b.id]});
-  for(const p of connected) if(!catalog.some(c=>c.yt===p.id))catalog.push({id:p.id,title:p.title,yt:p.id});
-  return catalog.map(c=>({...c,authorized:connected.some(p=>p.id===c.yt && p.authorized)}));
+function profiles({includeArchived=false}={}){
+  const resolved=channelManager.resolveAllChannels({includeArchived});
+  return includeArchived?resolved.list:resolved.active;
 }
 function select(id){
-  const list=profiles(), selected=list.find(c=>c.id===(id||'abyss-fieldnotes'));
+  const resolved=channelManager.resolveAllChannels({includeArchived:true});
+  const active=resolved.active;
+  const wanted=id || (active.find(c=>c.id==='abyss-fieldnotes')?.id || active[0]?.id || 'abyss-fieldnotes');
+  const selected=active.find(c=>c.id===wanted) || resolved.archived.find(c=>c.id===wanted);
   if(!selected)throw Object.assign(Error('Không tìm thấy kênh.'),{status:404});
-  return {list,selected};
+  return {list:active,archived:resolved.archived,unboundYoutube:resolved.unboundYoutube,selected};
 }
-export function monitorWorkspaces(){
-  return profiles().map(({id,title,boardId,cp})=>({
-    id,title,boardId:boardId || null,
-    checkpoint:cp ? {episode:cp.episode,title:cp.title,next:cp.next} : null
+export function monitorWorkspaces({includeArchived=false}={}){
+  return profiles({includeArchived}).map(c=>({
+    id:c.id,
+    slug:c.slug,
+    title:c.title,
+    localName:c.localName,
+    youtubeTitle:c.youtubeTitle,
+    youtubeHandle:c.youtubeHandle,
+    nameSource:c.nameSource,
+    yt:c.yt || null,
+    authorized:c.authorized,
+    boardId:c.boardId || null,
+    assignedNode:c.assignedNode,
+    color:c.color,
+    niche:c.niche,
+    archived:c.archived,
+    archivedAt:c.archivedAt,
+    schedule:c.schedule,
+    scheduleSummary:c.scheduleSummary,
+    readiness:c.readiness,
+    studioUrl:c.studioUrl,
+    checkpoint:c.cp ? {episode:c.cp.episode,title:c.cp.title,next:c.cp.next,status:c.cp.status} : null,
   }));
 }
 export function monitorIdentities(){
-  return profiles().map(c=>({id:c.id,title:c.title,yt:c.yt || null}));
+  return profiles().map(c=>({id:c.id,slug:c.slug,title:c.title,localName:c.localName,yt:c.yt || null}));
 }
 export function linkMonitorChannel(id,yt,expected){
   const {list,selected}=select(id);
   if(!selected.boardId && !selected.cp || selected.fixed || selected.id===selected.yt)throw Object.assign(Error('Kênh đã có liên kết cố định.'),{status:409});
   if(expected!==undefined && (selected.yt||null)!==expected && selected.yt!==yt)
     throw Object.assign(Error('Liên kết YouTube của kênh vừa thay đổi. Tải lại để xem tài khoản hiện tại.'),{status:409});
-  if(yt && (!youtubeStatus().channels.some(c=>c.id===yt && c.authorized) || list.some(c=>c.id!==id && c.id!==yt && c.yt===yt)))throw Object.assign(Error('Tài khoản chưa cấp quyền hoặc đã gắn với kênh khác.'),{status:409});
+  const ytChannels=youtubeStatus().channels;
+  if(yt && (!ytChannels.some(c=>c.id===yt && c.authorized) || list.some(c=>c.id!==id && c.id!==yt && c.yt===yt)))throw Object.assign(Error('Tài khoản chưa cấp quyền hoặc đã gắn với kênh khác.'),{status:409});
   const links={...read(linkFile,{})};
   if(yt)links[id]=yt;else delete links[id];
   const tmp=linkFile+'.'+randomUUID()+'.tmp';
   try{fs.writeFileSync(tmp,JSON.stringify(links,null,2),{flag:'wx'});fs.renameSync(tmp,linkFile);}finally{fs.rmSync(tmp,{force:true});}
+  // Persist synced YouTube title/handle in Channel Manager v2 registry & board immediately
+  try{
+    channelManager.updateChannel(id,{youtubeId:yt || ''});
+  }catch{}
   return {ok:true};
 }
 let schedulerCache = {rows: [], at: null, loading: true};
@@ -135,7 +155,7 @@ export function saveChannelWorkplan(input){
   return workplans.save(selected.id,episodeProjects(selected.cp,episodes),input);
 }
 export async function channelMonitor(id,planDay){
-  const {list,selected:c}=select(id),cp=c.cp;
+  const {list,archived,unboundYoutube,selected:c}=select(id),cp=c.cp;
   const report=c.yt?dailyReport('latest',c.yt):null;
   const primaryChannel=c.yt===primary;
   const state=primaryChannel?read(path.join(production,'state.json')):null;
@@ -153,7 +173,53 @@ export async function channelMonitor(id,planDay){
   const build=current?.active_build,links=Object.values(cp?.links||{}).filter(p=>p.startsWith('production/episodes/'+cp.episode+'/'));
   const currentVideo=rows.find(v=>v.episode===cp?.episode);
   const latest=c.authorized && report?.channelId===c.yt?report?.analytics:null;
-  return {now:new Date().toISOString(),channels:list.map(({id,title,boardId})=>({id,title,boardId:boardId||null})),channel:{id:c.id,title:c.title,niche:board.channels.find(b=>b.id===boardId)?.niche||'',yt:c.yt||null,authorized:c.authorized,canLink:!!(c.cp||c.boardId) && !c.fixed,accounts:youtubeStatus().channels.filter(p=>p.authorized && !list.some(other=>other.id!==c.id && other.id!==p.id && other.yt===p.id)).map(({id,title})=>({id,title}))},
+  const ytAccounts=youtubeStatus().channels;
+  return {
+    now:new Date().toISOString(),
+    channels:list.map(item=>({
+      id:item.id,
+      slug:item.slug,
+      title:item.title,
+      localName:item.localName,
+      youtubeTitle:item.youtubeTitle,
+      youtubeHandle:item.youtubeHandle,
+      nameSource:item.nameSource,
+      yt:item.yt || null,
+      authorized:item.authorized,
+      boardId:item.boardId || null,
+      assignedNode:item.assignedNode,
+      scheduleSummary:item.scheduleSummary,
+      readiness:item.readiness,
+    })),
+    archivedCount:archived.length,
+    unboundYoutube,
+    channel:{
+      id:c.id,
+      slug:c.slug,
+      title:c.title,
+      localName:c.localName,
+      youtubeTitle:c.youtubeTitle,
+      youtubeHandle:c.youtubeHandle,
+      youtubeThumbnail:c.youtubeThumbnail,
+      youtubeSyncedAt:c.youtubeSyncedAt,
+      nameSource:c.nameSource,
+      niche:c.niche || board.channels.find(b=>b.id===boardId)?.niche || '',
+      color:c.color,
+      assignedNode:c.assignedNode,
+      schedule:c.schedule,
+      scheduleSummary:c.scheduleSummary,
+      readiness:c.readiness,
+      archived:c.archived,
+      archivedAt:c.archivedAt,
+      archivedReason:c.archivedReason,
+      yt:c.yt || null,
+      authorized:c.authorized,
+      fixed:c.fixed,
+      canLink:c.canLink,
+      studioUrl:c.studioUrl,
+      studioUploadUrl:c.studioUploadUrl,
+      accounts:ytAccounts.filter(p=>p.authorized && !list.some(other=>other.id!==c.id && other.id!==p.id && other.yt===p.id)).map(({id,title,handle})=>({id,title,handle})),
+    },
     observation:{at:obs.at,attempt:obs.attempt,source:obs.source,error:obs.error,reading:pending.has(c.yt)},rows,
     planning:c.id==='abyss-fieldnotes' && c.authorized?fieldnotesPlan(rows,cp,obs,report):null,
     workplan:{...workplans.view(c.id,episodeProjects(cp,c.id==='abyss-fieldnotes'?episodes:[]),planDay),
@@ -164,5 +230,6 @@ export async function channelMonitor(id,planDay){
     checkpoint:cp?{episode:cp.episode,title:currentVideo?.title||cp.title,status:cp.status,publication:cp.publication,date:cp.date,
       release:currentVideo?.status,art:currentVideo?.art,review:local(build?.review_page)||local(links.find(p=>p.endsWith('/review.html'))),
       next:cp.next,queue:cp.queue||[],jobs:cp.jobs||[],checks:Object.entries(current?.checks||{}).map(([key,v])=>({key,status:v.status})),tasks}:null,boardTasks:tasks,
-    scheduler:await scheduler(),cadenceResearch:read(path.join(root,'research/niche-cadence-20261124/shortlist.json')),crossResearch:read(path.join(root,'research/niche-cross-category-20261124/shortlist.json')),research:read(path.join(root,'research/niche-radar-20261124/shortlist.json'))};
+    scheduler:await scheduler(),cadenceResearch:read(path.join(root,'research/niche-cadence-20261124/shortlist.json')),crossResearch:read(path.join(root,'research/niche-cross-category-20261124/shortlist.json')),research:read(path.join(root,'research/niche-radar-20261124/shortlist.json'))
+  };
 }

@@ -59,14 +59,26 @@ function python(script,args=[],input=null,{signal,onLine,onInput,timeoutMs=30_00
   });
 }
 function profiles() {
-  const channels = new Map([[defaultChannel,{id:defaultChannel,title:'Abyss Fieldnotes',authorized:fs.existsSync(path.join(vault,'refresh.bin'))}]]);
+  const channels = new Map([[defaultChannel,{id:defaultChannel,title:'Abyss Fieldnotes',handle:'',thumbnail:'',syncedAt:null,authorized:fs.existsSync(path.join(vault,'refresh.bin'))}]]);
   const dir = path.join(vault,'channels');
   for(const file of fs.existsSync(dir)?fs.readdirSync(dir):[]){
     if(!file.endsWith('.json') || !idPattern.test(file.slice(0,-5)))continue;
     const profile=readProductionJSON(path.join(dir,file));
-    if(profile?.id===file.slice(0,-5))channels.set(profile.id,{id:profile.id,title:profile.title,authorized:true});
+    if(profile?.id===file.slice(0,-5))channels.set(profile.id,{
+      id:profile.id,
+      title:profile.title,
+      handle:profile.handle || '',
+      thumbnail:profile.thumbnail || '',
+      syncedAt:profile.syncedAt || null,
+      authorized:true,
+    });
   }
   return [...channels.values()];
+}
+export async function syncYoutubeProfiles(channels=null) {
+  const target=Array.isArray(channels)?channels.filter(c=>idPattern.test(String(c||''))):null;
+  const result=await python('youtube_account.py',['sync-profiles'],{channels:target},{timeoutMs:45_000,timeoutMessage:'Đồng bộ tên kênh từ YouTube mất quá nhiều thời gian.'});
+  return result || {ok:true,updated:[],errors:[]};
 }
 function channelArchive(channel) {
   if(!idPattern.test(channel))reject('Mã kênh không hợp lệ.');
@@ -185,6 +197,7 @@ export async function youtubeAction(action,input) {
     if(action==='retry-authorization')await startAuthorization(channel,attempt.email,attempt.expected);
     return youtubeStatus(channel);
   }
+  if(action==='sync-profiles')return syncYoutubeProfiles(input.channels ?? (input.channel ? [input.channel] : null));
   if(!profiles().some(c=>c.id===channel))reject('Kênh này chưa có trong danh sách kết nối.');
   if(busy || consents.has(channel) || (action==='configure' && consents.size))reject('Đang cập nhật dữ liệu YouTube.',409);
   notices.delete(channel);

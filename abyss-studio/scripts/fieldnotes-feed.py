@@ -34,7 +34,8 @@ def refresh(channel_id=CHANNEL, dest=DEST):
         stats = entry.find("m:group/m:community/m:statistics", NS)
         if stats is not None and stats.get("views", "").isdigit():
             video["daily"][now[:10]] = {"views": int(stats.get("views")), "at": now}
-    payload = {"source": url, "checked_at": now, "videos": videos}
+    channel_title = (feed.findtext("a:author/a:name", namespaces=NS) or feed.findtext("a:title", namespaces=NS) or "").strip()
+    payload = {"source": url, "checked_at": now, "channel_title": channel_title, "videos": videos}
     with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as out:
         tmp = Path(out.name)
         out.write(json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"))

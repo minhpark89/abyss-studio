@@ -1,6 +1,6 @@
-# Drama & Action Lab — Quy tắc kênh (`drama-action`)
+# Zero Alibi (`@ZeroAlibi`) — Quy tắc kênh (`drama-action` / tiền tố `DA`)
 
-Kênh phim ngắn & kịch tính hành động **Neo-Noir 2.5D thị trường Mỹ (`en-US`, chuẩn 6-Act High-Stakes Action Thriller `11–13 phút` [`~1,850–2,050 từ` @ `~162 WPM`] + 3 Companion Shorts `28–35s`)**.
+Kênh phim ngắn & hồ sơ kịch tính **Neo-Noir 2.5D thị trường Mỹ (`en-US`, thương hiệu YouTube công khai: `Zero Alibi` [`@ZeroAlibi`], slug nội bộ: `drama-action`, chuẩn 6-Act High-Stakes Tactical Action Thriller `11–13 phút` [`~1,850–2,050 từ` @ `~162 WPM`] + 3 Companion Shorts `28–35s`)**.
 
 ## Khởi đầu phiên & Khóa Engine Chặng 4 (Bắt buộc)
 - Đọc theo thứ tự: `MEMORY.md`, `WORKFLOW.md`, **`ENGINE_FORM.md`** và phần hiện hành của `checkpoint.json`; chỉ tra `CHECKPOINT.md` hoặc `RENDER.md` ở đúng phần tập đang xử lý.

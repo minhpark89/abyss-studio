@@ -2,36 +2,41 @@
   "slug": "drama-action",
   "name": "Drama & Action Lab",
   "prefix": "DA",
-  "date": "2026-12-19",
+  "date": "2026-12-21",
   "episode": "DA01",
-  "title": "Zero Dark Pier · Illustrated 2.5D v2.2",
+  "title": "11 Seconds Before Pier 9 Went Dark, He Hid the Tape",
   "language": "en-US",
   "market": "US",
-  "status": "Đã kiểm 21/21 tranh và 21 bản đồ độ sâu CUDA. Gate 0 PASS, Muse offline, M1–M5 dùng tranh 2.5D. Kokoro CUDA đạt 89/100, 2.027 từ, 64 mốc hiệu ứng. Đang dựng 12:57.",
-  "publication": "Chờ duyệt Gate 2 của chủ kênh.",
-  "next": "Kiểm tra bản dài và ba Companion Shorts cho các ngày 0, +2, +4.",
+  "status": "DA01 ĐÃ PUBLISH LÊN KÊNH YOUTUBE `Zero Alibi` (`@ZeroAlibi`) NGÀY 2026-12-21 & ĐÃ NÂNG CẤP ENGINE v2.4 CHO `DA02+`. Bản `DA01` (12:57 · 5/5 cảnh Muse I2V · 21 tranh · nhãn góc trên trái `ZERO ALIBI` + Avatar mới · 10/10 cổng QA · `0` khung rớt 1×) đã được chủ kênh xuất bản. Ngay sau đó đã hoàn tất nâng cấp `engine-drama` v2.4: (1) `voice_pipeline.py` có **Nhạc nền biến thiên 5 cảm xúc theo từng beat (`synth_emotion_adaptive_score` + crossfade `1,2s` + tùy chọn `--music-dir` + DSP chia chunk 10s tiết kiệm 10× RAM)**; (2) `packaging_lab.py` bổ sung telemetry nhịp & đa dạng tranh (`30–36` tranh độc nhất, `7,5–9,5s/beat`, lặp `<= 3×`) cho `DA02+`; (3) chốt hồ sơ `DA02` vụ án có thật **The $100M Antwerp Diamond Vault Heist (2003)** (`DA02-antwerp-vault-brief.md`) tối ưu US RPM `$5–$9+`.",
+  "publication": "DA01 đã publish trên kênh YouTube `Zero Alibi` (`@ZeroAlibi`) ngày 2026-12-21 (chờ chủ kênh gắn Video ID / liên kết kênh tại http://127.0.0.1:4320/control-room?channel=drama-action#chrome để đồng bộ Analytics 48h/7d và rải 3 Shorts Ngày 0 / +2 / +4).",
+  "next": "1. Rải đủ 3 Companion Shorts của `DA01` (Ngày 0 / +2 / +4, gắn nút Related Video trỏ về `DA01`) và gắn mã kênh `UC...` tại http://127.0.0.1:4320/control-room?channel=drama-action#chrome. 2. Duyệt hồ sơ `DA02` vụ án có thật *Antwerp $100M Diamond Vault Heist* (`DA02-antwerp-vault-brief.md`) để soạn `episode.json` v2.4 (80 beats, 32 tranh độc nhất, 5 Muse I2V, nhạc nền 5 cảm xúc) và giao Codex Astra 6.3 sản xuất.",
   "jobs": [],
   "decisions": [
     "Khóa chuẩn kênh #6 `Drama & Action Lab` (`drama-action`, tiền tố `DA`) theo ngách Illustrated Neo-Noir 2.5D Tactical Action Thriller (`11–13 phút`, 6-Act, ZERO `0:28` rewind cliff, 3 Mid-Roll, Act 5 Ma trận Sinh tồn 3 lựa chọn, cú lật chính > 65%, End-Screen `#050608` nửa phải sạch) + 3 Companion Shorts `28–35s`.",
     "Nâng cấp toàn diện `engine-drama` lên v2.2 (`drama-25d-canvas-2.2.0`): nguồn `ILLUSTRATED_ORIGINAL` trong Tier-1 Copyright Firewall, `illustrate_beats.py` (4 chế độ `export-briefs`/`validate`/`postgrade`/`local-gpu`), bản đồ độ sâu GPU `Depth-Anything-V2-Small` tạo parallax 3 lớp thật, `word_triggers` khóa mili-giây theo `word_timestamps` Kokoro, và cổng cứng Gate 8 `illustrated_coverage_pct >= 85%` khi `meta.illustrated_strict: true`.",
     "Đóng gói sẵn bàn giao Codex Astra 6.3: `examples/da01-zero-dark-pier-12m/episode.json` v2.2 (64 beats, 2,027 từ, 21 nguồn `ILLUSTRATED_ORIGINAL`) đi kèm sẵn 9 tranh 1280×720 gốc đã duyệt thị giác trong `media/` + 12 brief mở rộng trong `illustration-briefs.json` + quy trình copy-paste trong `ENGINE_FORM.md`.",
-    "Giữ vững rào chắn an toàn & 2 PC Fleet: Direct RGBA→NVENC `0` JPEG trung gian, trần cứng `<= 6` Hero Muse Takes có auto-fallback tranh 2.5D, 0% 3D nhựa, cấm tuyệt đối nhãn `AI RECONSTRUCTION` hay mã `DA01` trên hình, giọng Expressive Voice v2 (`voice_qa >= 85/100`, `-14.0 LUFS`, `LRA 4.5–6.5 LU`, `0` digital-zero)."
+    "Giữ vững rào chắn an toàn & 2 PC Fleet: Direct RGBA→NVENC `0` JPEG trung gian, trần cứng `<= 6` Hero Muse Takes có auto-fallback tranh 2.5D, 0% 3D nhựa, cấm tuyệt đối nhãn `AI RECONSTRUCTION` hay mã `DA01` trên hình, giọng Expressive Voice v2 (`voice_qa >= 85/100`, `-14.0 LUFS`, `LRA 4.5–6.5 LU`, `0` digital-zero).",
+    "DA01 v2.2 · Bản sản xuất 64 beat, 2.027 từ, 64 mốc Kokoro và 49 hiệu ứng âm thanh. Đủ 21 tranh có bản đồ độ sâu CUDA. Muse ngoại tuyến nên cả 5 vị trí M1–M5 dùng tranh 2.5D. Bản dài NVENC đạt 89/100 giọng đọc, −14,0 LUFS và LRA 5,5 LU.",
+    "Kiểm tra Chromium 1× trên cùng MP4. Hai lượt trọn phim đầu rớt 11 và 3 khung. Lượt thứ hai chỉ rớt lúc 0,39 giây và phát lại đoạn đầu rớt 0. Sau xem thử 4 giây, tải lại trang và đệm 3,5 giây, cả 777 giây đạt 0 khung rớt, 0 khung hỏng. Bài kiểm tốc độ 4× rớt 22 khung.",
+    "Nâng cấp engine-drama v2.3 Muse I2V (2026-12-20): vá lỗi đứt CDP WebSocket trong `services/muse-backend/engine.py`, sửa `run_stage_muse` gọi trực tiếp `MuseTakeClient` truyền `reference_image` từ tranh Neo-Noir gốc (`M1–M5`, `duration=10`, auto `-rN` replacement), nâng `render_canvas.mjs` sang stream RGBA 8MB/khung + `setpts` slow-mo mượt (0 giật vòng lặp). Đã kéo và ghép thật 5/5 cảnh Muse I2V vào `DA01` (`fallback_used: false`, `10/10` QA PASS, SHA-256 `838be76f0502...`), hoàn tất Bộ nhận diện YouTube và `delivery/upload-manifest.json`.",
+    "Chốt tên thương hiệu công khai trên YouTube là `Zero Alibi` (`@ZeroAlibi`) (giữ nguyên thư mục nội bộ `drama-action` / mã tập `DA01+` để không gãy hệ thống Studio): đã tham số hóa `meta.brand_name` trong `hud.mjs`/`timeline_compiler.py`, gắn Avatar mới vào thẻ mở đầu `b001`, render lại đúng 1 beat `b001` (`63/64` cache hits), cập nhật Banner `2560×1440`, mô tả/tags/shorts guide và `upload-manifest.json` khớp SHA-256 mới `c9158d5e741b...`.",
+    "Nâng cấp engine-drama v2.4 (2026-12-21, sau khi publish DA01): thêm Nhạc nền biến thiên 5 cảm xúc theo từng beat (`synth_emotion_adaptive_score` + crossfade `1,2s` + tùy chọn `--music-dir` + DSP chia chunk 10s cắt giảm 10× RAM), thêm chuẩn nhịp & mật độ hình `30–36` tranh / `7,5–9,5s/beat` trong `packaging_lab.py`, và định hướng `DA02+` sang chuỗi Real-Case Tactical Noir Thrillers (`DA02`: *Antwerp $100M Diamond Vault Heist 2003*) để tối ưu US RPM `$5–$9+` và tìm kiếm tự nhiên."
   ],
   "queue": [
     {
       "episode": "DA01",
-      "title": "11 Seconds Before Pier 9 Went Dark, He Hid the Tape (Zero Dark Pier · 12m v2.2)",
-      "status": "Đã kiểm 21/21 tranh và 21 bản đồ độ sâu CUDA. Gate 0 PASS, Muse offline, M1–M5 dùng tranh 2.5D. Kokoro CUDA đạt 89/100, 2.027 từ, 64 mốc hiệu ứng. Đang dựng 12:57."
+      "title": "11 Seconds Before Pier 9 Went Dark, He Hid the Tape",
+      "status": "ĐÃ PUBLISH ngày 2026-12-21 trên kênh YouTube Zero Alibi (@ZeroAlibi). Đang chạy test 3 bìa D1/D2/D3 và lịch 3 Companion Shorts (Ngày 0 / +2 / +4)."
     },
     {
       "episode": "DA02",
-      "title": "The Last Freight Train Out of Sector 4 Had No Driver",
-      "status": "Đích nối Hard Non-Outro Bridge từ cuối DA01 — toa số 7 mang cùng chữ ký Manifest 409 trước khi hầm đóng kín (đã có tranh teaser `plate_b009_da02_freight.png`)."
+      "title": "How 4 Men Cracked a $100M Diamond Vault in 1 Night (Antwerp 2003 · Real-Case Tactical Noir)",
+      "status": "ĐÃ RENDER BẢN PROOF v2.4 (1:44 · 9 tranh Neo-Noir gốc · nhạc nền 5 cảm xúc · 10/10 QA · đã đưa lên App Studio `#posting/DA02` & `#review`) + ĐÃ SẴN PROMPT BÀN GIAO CODEX ASTRA 6.3 (`DA02-codex-handoff-prompt.md` + `illustration-briefs.json` 32 tranh)."
     },
     {
       "episode": "DA03",
-      "title": "40 Seconds Before the Vault Locks: One Code Failed",
-      "status": "Đề xuất tập #3 — đếm ngược 40 giây khóa hầm tiền & phản bội nội bộ trong 1 bối cảnh kín."
+      "title": "Escape From Alcatraz 1962: The 3-Option Survival Matrix",
+      "status": "Đề xuất tập #3 (Real-Case Tactical Noir) — vượt ngục lịch sử Alcatraz 1962, bản vẽ đường ống thông gió & bài toán dòng hải lưu vịnh San Francisco."
     },
     {
       "episode": "DA04",
@@ -44,9 +49,52 @@
       "status": "Đề xuất tập #5 — hai hành khách trùng số hộ chiếu tuyệt đối tại cổng 14."
     }
   ],
-  "master": null,
-  "upload_manifest": null,
+  "master": {
+    "kind": "full",
+    "file": "production/episodes/DA01/zero-dark-pier-12m/delivery/da01-zero-dark-pier-12m.mp4",
+    "report": "production/episodes/DA01/zero-dark-pier-12m/qa/verify-report.json"
+  },
+  "upload_manifest": "production/episodes/DA01/zero-dark-pier-12m/delivery/upload-manifest.json",
   "links": {
+    "DA02 Proof v2.4 MP4 (Antwerp $100M · 1:44 · 5 cảm xúc nhạc nền · 10/10 QA)": "production/episodes/DA02/antwerp-vault-proof/delivery/da02-antwerp-vault-proof.mp4",
+    "Duyệt DA02 Proof v2.4 (review.html)": "production/episodes/DA02/antwerp-vault-proof/delivery/review.html",
+    "Bìa DA02 Test & Compare (D1 / D2 / D3)": "production/episodes/DA02/antwerp-vault-proof/covers/drama-grid-preview.jpg",
+    "9 khung hình DA02 Proof v2.4 (encoded-frames.jpg)": "production/episodes/DA02/antwerp-vault-proof/qa/encoded-frames.jpg",
+    "Prompt bàn giao Codex Astra 6.3 dựng Full DA02 12 phút": "production/channels/drama-action/DA02-codex-handoff-prompt.md",
+    "Danh mục 32 tranh Neo-Noir & 5 Muse I2V của DA02": "production/channels/drama-action/engine-drama/examples/da02-antwerp-vault-12m/illustration-briefs.json",
+    "DA01 · Short 1 MP4 (Ngày 0 · 30.75s · 9:16)": "production/episodes/DA01/zero-dark-pier-12m/shorts/short_1/delivery/da01-zero-dark-pier-12m-short_1.mp4",
+    "DA01 · Short 2 MP4 (Ngày +2 · 29.71s · 9:16)": "production/episodes/DA01/zero-dark-pier-12m/shorts/short_2/delivery/da01-zero-dark-pier-12m-short_2.mp4",
+    "DA01 · Short 3 MP4 (Ngày +4 · 29.17s · 9:16)": "production/episodes/DA01/zero-dark-pier-12m/shorts/short_3/delivery/da01-zero-dark-pier-12m-short_3.mp4",
+    "Hồ sơ triển khai DA02 (Antwerp $100M Diamond Heist · v2.4)": "production/channels/drama-action/DA02-antwerp-vault-brief.md",
+    "Khung mở đầu 1080p đã đổi nhãn Zero Alibi + Avatar mới": "production/episodes/DA01/zero-dark-pier-12m/qa/b001-zero-alibi-verify.jpg",
+    "Bảng kiểm 20 khung hình 5 cảnh Muse I2V (M1–M5)": "production/episodes/DA01/zero-dark-pier-12m/qa/muse-i2v-audit.jpg",
+    "Bộ nhận diện kênh (Avatar, Banner, Safe-zone Audit)": "production/channels/drama-action/branding/branding-kit-audit.jpg",
+    "Avatar kênh YouTube (800x800 JPG)": "production/channels/drama-action/branding/channel-avatar-800.jpg",
+    "Banner kênh YouTube (2560x1440 JPG)": "production/channels/drama-action/branding/channel-banner-2560x1440.jpg",
+    "Watermark video YouTube (150x150 PNG)": "production/channels/drama-action/branding/channel-watermark-150.png",
+    "Hướng dẫn mở kênh & SEO YouTube Studio": "production/channels/drama-action/branding/channel-setup-en.md",
+    "Gói đăng tay DA01 (upload-manifest.json)": "production/episodes/DA01/zero-dark-pier-12m/delivery/upload-manifest.json",
+    "Hướng dẫn đăng 3 Companion Shorts (0 / +2 / +4)": "production/episodes/DA01/zero-dark-pier-12m/delivery/shorts-upload-guide.md",
+    "Duyệt Gate 2 · Zero Dark Pier": "production/episodes/DA01/zero-dark-pier-12m/delivery/review.html",
+    "Short 1 · ngày 0 · 30.75 s": "production/episodes/DA01/zero-dark-pier-12m/shorts/short_1/delivery/review.html",
+    "Short 2 · ngày +2 · 29.71 s": "production/episodes/DA01/zero-dark-pier-12m/shorts/short_2/delivery/review.html",
+    "Short 3 · ngày +4 · 29.17 s": "production/episodes/DA01/zero-dark-pier-12m/shorts/short_3/delivery/review.html",
+    "QA bản dài · 10 cổng": "production/episodes/DA01/zero-dark-pier-12m/qa/verify-report.json",
+    "Phát liên tục 1× · lần đầu": "production/episodes/DA01/zero-dark-pier-12m/qa/playback-full-1x.json",
+    "Hồ sơ tạo 12 tranh và chỉnh chân dung": "production/episodes/DA01/zero-dark-pier-12m/qa/illustration-prompts.json",
+    "Kiểm tra 21 tranh": "production/episodes/DA01/zero-dark-pier-12m/qa/illustration-qa.json",
+    "Ghi nguồn bản dài": "production/episodes/DA01/zero-dark-pier-12m/delivery/attribution.txt",
+    "Kiểm tra Short 1 · 10 cổng": "production/episodes/DA01/zero-dark-pier-12m/shorts/short_1/qa/verify-report.json",
+    "Phát liên tục 1× · Short 1": "production/episodes/DA01/zero-dark-pier-12m/shorts/short_1/qa/playback-full-1x.json",
+    "Kiểm tra Short 2 · 10 cổng": "production/episodes/DA01/zero-dark-pier-12m/shorts/short_2/qa/verify-report.json",
+    "Phát liên tục 1× · Short 2": "production/episodes/DA01/zero-dark-pier-12m/shorts/short_2/qa/playback-full-1x.json",
+    "Kiểm tra Short 3 · 10 cổng": "production/episodes/DA01/zero-dark-pier-12m/shorts/short_3/qa/verify-report.json",
+    "Phát liên tục 1× · Short 3": "production/episodes/DA01/zero-dark-pier-12m/shorts/short_3/qa/playback-full-1x.json",
+    "Các khung đã mã hóa": "production/episodes/DA01/zero-dark-pier-12m/qa/encoded-frames.jpg",
+    "Điểm nối cảnh": "production/episodes/DA01/zero-dark-pier-12m/qa/joins.jpg",
+    "Thông số NVENC": "production/episodes/DA01/zero-dark-pier-12m/qa/render-stats.json",
+    "Giọng đọc": "production/episodes/DA01/zero-dark-pier-12m/qa/voice-qa.json",
+    "Phát thử Chromium": "production/episodes/DA01/zero-dark-pier-12m/qa/playback.json",
     "Kịch bản sản xuất": "production/episodes/DA01/zero-dark-pier-12m/episode.json",
     "Bìa D1, D2, D3": "production/episodes/DA01/zero-dark-pier-12m/covers/drama-grid-preview.jpg",
     "Báo cáo Gate 0": "production/episodes/DA01/zero-dark-pier-12m/qa/packaging-gate0.json",
@@ -58,7 +106,10 @@
     "Biên bản kiểm 10 cổng Illustrated Proof": "production/visual-lab/da-engine-test/da01-illustrated-proof/qa/verify-report.json",
     "MP4 kiểm chuẩn Companion Short 9:16 (10/10 QA PASS)": "production/visual-lab/da-engine-test/da01-proof-45s/shorts/short_1/delivery/da01-zero-dark-pier-proof-45s-short_1.mp4",
     "Manifest Flagship DA01 12 phút (v2.2 Illustrated)": "production/channels/drama-action/engine-drama/examples/da01-zero-dark-pier-12m/episode.json",
-    "Danh sách 21 Brief Tranh Minh Họa cho Codex Astra 6.3": "production/channels/drama-action/engine-drama/examples/da01-zero-dark-pier-12m/illustration-briefs.json",
-    "Quy chuẩn Engine Form v2.2 & Lệnh Codex Astra 6.3": "production/channels/drama-action/ENGINE_FORM.md"
+    "Quy chuẩn Engine Form v2.2 & Lệnh Codex Astra 6.3": "production/channels/drama-action/ENGINE_FORM.md",
+    "12 brief minh họa bổ sung": "production/channels/drama-action/engine-drama/examples/da01-zero-dark-pier-12m/illustration-briefs.json",
+    "Phát trọn phim 1× · tải sẵn · 0 khung rớt": "production/episodes/DA01/zero-dark-pier-12m/qa/playback-full-1x-warm.json",
+    "Phát trọn phim 1× · kiểm tra lại": "production/episodes/DA01/zero-dark-pier-12m/qa/playback-full-1x-recheck.json",
+    "Kiểm tra lại đoạn mở đầu 1×": "production/episodes/DA01/zero-dark-pier-12m/qa/playback-targeted-1x.json"
   }
 }

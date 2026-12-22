@@ -62,7 +62,7 @@ async function maybeApplyRollingUpdate(target, activeJobs) {
 }
 
 export function detectCapabilities(telemetry) {
-  const caps = ['codex', 'qa', 'radar', 'review-media'];
+  const caps = ['codex', 'qa', 'radar', 'review-media', 'scheduler', `node:${nodeId}`];
   const gpu = telemetry?.gpu || {};
   if (gpu.name || gpu.vram_total_mb) caps.push('gpu:nvenc');
   if (Number(gpu.vram_total_mb || 0) >= 8000) caps.push('vram:8gb+');
@@ -188,6 +188,74 @@ export async function executeJob(job) {
     if (payload.video_path) args.push('--sample', path.resolve(dataRoot, String(payload.video_path).replace(/^\/+/, '')));
     const {stdout} = await execFileAsync('python', args, {windowsHide: true, timeout: 180000, env});
     return {kind, profile: JSON.parse(stdout.trim() || '{}')};
+  }
+
+  if (kind === 'schedule_prepare' || kind === 'autopilot_cycle' || kind === 'symphony_step') {
+    const [
+      {createFleetHub},
+      {createNicheRadar},
+      {createSymphonyDaemon},
+      {createChannelAutopilot},
+      {createScheduleRunner},
+    ] = await Promise.all([
+      import('../lib/fleet-hub.js'),
+      import('../lib/niche-radar.js'),
+      import('../lib/symphony-daemon.js'),
+      import('../lib/channel-autopilot.js'),
+      import('../lib/schedule-runner.js'),
+    ]);
+    const localHub = createFleetHub();
+    const radar = createNicheRadar({fleetHub: localHub});
+    const symphonyDaemon = createSymphonyDaemon({fleetHub: localHub});
+    const autopilot = createChannelAutopilot({radar, fleetHub: localHub, symphonyDaemon});
+    const runner = createScheduleRunner({fleetHub: localHub, autopilot, symphonyDaemon});
+
+    const targetChannels = Array.isArray(payload.channels) && payload.channels.length
+      ? payload.channels
+      : (job.channel_slug && job.channel_slug !== 'studio-fleet' ? [job.channel_slug] : null);
+
+    if (kind === 'autopilot_cycle') {
+      const out = await autopilot.runAutopilotCycle({
+        channels: targetChannels,
+        offline: payload.offline === true,
+        executeApproved: Boolean(payload.execute),
+      });
+      return {kind, executed_by: nodeId, ...out};
+    }
+
+    if (kind === 'symphony_step') {
+      const targetEp = String(job.episode || payload.episode || '').trim();
+      const out = await symphonyDaemon.stepEpisode({
+        channel: targetChannels?.[0] || job.channel_slug,
+        episode: targetEp,
+        dryRun: payload.execute !== true,
+      });
+      return {kind, executed_by: nodeId, ...out};
+    }
+
+    const out = await runner.runScheduledQueue({
+      node: payload.targetNode || nodeId,
+      profile: payload.profile || null,
+      channels: targetChannels,
+      mode: payload.mode || 'prepare',
+      episode: job.episode || payload.episode || null,
+      execute: payload.execute,
+      dryRun: payload.dryRun === true,
+      offline: payload.offline === true,
+      wakeMuse: payload.wakeMuse !== false,
+      syncYoutube: payload.syncYoutube !== false,
+      force: Boolean(payload.force),
+    });
+    return {kind, executed_by: nodeId, ...out};
+  }
+
+  if (kind === 'youtube_sync') {
+    const {channelManager} = await import('../lib/channel-manager.js');
+    const out = await channelManager.syncYoutubeNames({
+      channel: job.channel_slug && job.channel_slug !== 'studio-fleet' ? job.channel_slug : null,
+      liveApi: payload.liveApi !== false,
+    });
+    return {kind, executed_by: nodeId, ...out};
   }
 
   return {

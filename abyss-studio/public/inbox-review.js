@@ -396,8 +396,9 @@ export function mountInboxAndReview({getChannel, onNavigate, onSelectChannel} = 
         const track = document.createElement('track');
         track.dataset.rvSub = '1';
         track.kind = 'subtitles';
-        track.label = 'Phụ đề tập';
-        track.srclang = 'vi';
+        const language = ctx.subtitle_path?.match(/\.(en-US|en|vi-VN|vi)\.(?:vtt|srt)$/i)?.[1];
+        track.srclang = language || 'vi';
+        track.label = /^en/i.test(track.srclang) ? 'English' : 'Phụ đề tập';
         track.src = ctx.subtitles_url;
         track.default = true;
         v.appendChild(track);
@@ -554,7 +555,11 @@ export function mountInboxAndReview({getChannel, onNavigate, onSelectChannel} = 
       if (chEl && ch && !showAll) chEl.value = ch;
 
       if (sel) {
-        const opts = reviewAssets.map(a => `<option value="${esc(a.path)}">${esc(a.label || a.path)}</option>`).join('');
+        const opts = reviewAssets.map(asset => {
+          const opening = asset.isMaster && /\/opening-v\d+\/delivery\//i.test(asset.path);
+          const label = opening ? `${asset.episode} · Bản thử mở đầu (${asset.path.split('/').at(-1)})` : asset.label || asset.path;
+          return `<option value="${esc(asset.path)}">${esc(label)}</option>`;
+        }).join('');
         sel.innerHTML = opts || `<option value="">Chưa có MP4 cục bộ cho ${esc(ch || 'kênh này')}</option>`;
         if (selB) selB.innerHTML = opts || '<option value="">Chọn bản so sánh B…</option>';
 

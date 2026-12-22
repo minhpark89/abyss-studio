@@ -136,6 +136,10 @@ export function createEventBus() {
         const clean = filename.replace(/\\/g, '/');
         if (clean === 'channel-board.json') {
           debouncedEmit('channels', 'channels.changed', {file: clean});
+        } else if (clean === 'channel-registry.json') {
+          debouncedEmit('channels:reg', 'channels.changed', {file: clean});
+          debouncedEmit('monitor:reg', 'monitor.changed', {file: clean});
+          debouncedEmit('autopilot:reg', 'autopilot.changed', {file: clean});
         } else if (clean.startsWith('channel-observations') || clean === 'channel-links.json') {
           debouncedEmit('monitor:obs', 'monitor.changed', {file: clean});
         } else if (clean.startsWith('fieldnotes') || clean.startsWith('youtube')) {
@@ -150,6 +154,15 @@ export function createEventBus() {
       onChange: (_ev, filename) => {
         if (filename && filename.endsWith('.json')) {
           debouncedEmit('muse', 'muse.changed', {file: filename});
+        }
+      },
+    });
+    const schedDir = path.join(dataDir, 'scheduler');
+    watchTarget(schedDir, {
+      recursive: false,
+      onChange: (_ev, filename) => {
+        if (filename && (filename.endsWith('.json') || filename.endsWith('.lock'))) {
+          debouncedEmit('scheduler', 'scheduler.changed', {file: filename});
         }
       },
     });

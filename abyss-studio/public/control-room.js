@@ -23,6 +23,12 @@ const {mountFleetPanel}=await import('./fleet-panel.js').catch(()=>({
 const {mountRadarAutopilot}=await import('./radar-autopilot.js').catch(()=>({
   mountRadarAutopilot:()=>({refreshPortfolio:()=>{},refreshDailyRadar:()=>{},refreshWorkflowStudio:()=>{},refreshAnalyticsGrowth:()=>{}})
 }));
+const {mountChannelManagerUI}=await import('./channel-manager-ui.js').catch(()=>({
+  mountChannelManagerUI:()=>({
+    openCreateModal:()=>{},openEditModal:()=>{},openRetireModal:()=>{},
+    syncYoutubeNames:async()=>{},restoreChannel:async()=>{},bindYoutubeToWorkspace:async()=>{}
+  })
+}));
 const {mountCommandPalette}=await import('./command-palette.js').catch(()=>({mountCommandPalette:()=>({open:()=>{}})}));
 const {mountInboxAndReview}=await import('./inbox-review.js').catch(()=>({mountInboxAndReview:()=>({refreshInbox:()=>{},refreshReview:()=>{}})}));
 const {mountObservability}=await import('./observability.js').catch(()=>({mountObservability:()=>({refreshFleetObservability:()=>{},refreshSceneDag:()=>{},refreshDrawer:()=>{},toggleDrawer:()=>{}})}));
@@ -41,7 +47,7 @@ const bindingRequests=new Set(),bindingErrors=new Map(),syncRequests=new Set(),s
 const checkingTargets=new Set();
 const labels={public:'Công khai',scheduled:'YouTube đã lên lịch',ownerScheduled:'Chủ kênh đã lên lịch',private:'Riêng tư',unlisted:'Không công khai',archived:'Đã thấy trên feed',local:'Trong xưởng'};
 const steps={C0_brief:'Brief',C1_facts:'Dữ kiện',C2_script:'Kịch bản',C3_storyboard:'Storyboard',C4_preflight:'Kiểm đầu vào',C5_assets:'Tư liệu',C6_edit:'Dựng',C7_qc:'Kiểm phim',C8_delivery:'Bàn giao'};
-const pages={chrome:'Chrome & proxy',fleet:'Đội máy (Fleet)',portfolio:'Toàn đội 5 kênh · Auto',inbox:'Hộp thư Duyệt (HITL)',review:'Phòng duyệt Frame.io',analytics:'Phân tích YouTube',overview:'Tổng quan kênh',library:'Kho video',posting:'Gói đăng tay',pipeline:'Quy trình & Tự tối ưu',radar:'Radar Key & Niche',plan:'Kế hoạch hằng ngày'};
+const pages={chrome:'Chrome & proxy',fleet:'Đội máy (Fleet)',portfolio:'Quản lý đa kênh & Lịch đăng',inbox:'Hộp thư Duyệt (HITL)',review:'Phòng duyệt Frame.io',analytics:'Phân tích YouTube',overview:'Tổng quan kênh',library:'Kho video',posting:'Gói đăng tay',pipeline:'Quy trình & Tự tối ưu',radar:'Radar Key & Niche',plan:'Kế hoạch hằng ngày'};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n===null||n===undefined?'—':new Intl.NumberFormat('vi-VN').format(n);
 const date=(t,clock=true)=>t && Number.isFinite(Date.parse(t))?new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',...(clock?{hour:'2-digit',minute:'2-digit'}:{})}).format(new Date(t)):'Chưa xác định';
@@ -57,12 +63,43 @@ const thumb=(src,alt='')=>src?'<img class="art" loading="lazy" alt="'+esc(alt)+'
 const meta=t=>'<small class="meta">'+esc(t)+'</small>';
 let doc=null,version='',requestId=0,channel=new URLSearchParams(location.search).get('channel')||sessionStorage.getItem('abyss:monitor:channel')||'abyss-fieldnotes';
 const fleetPanel=mountFleetPanel($('fleet'));
-const radarAutopilot=mountRadarAutopilot({
+let radarAutopilot;
+const channelMgrUI=mountChannelManagerUI({
+  onChanged:async(nextActiveChannel=null,retiredId=null)=>{
+    if(retiredId && channel===retiredId && nextActiveChannel){
+      channel=nextActiveChannel;
+      history.replaceState(null,'','?channel='+encodeURIComponent(channel)+location.hash);
+    }
+    await load(true);
+    if(page==='portfolio')radarAutopilot?.refreshPortfolio();
+  },
+  onSwitchChannel:slug=>{
+    if(slug && slug!==channel){
+      channel=slug;
+      history.replaceState(null,'','?channel='+encodeURIComponent(channel)+location.hash);
+      load(true);
+    }
+  },
+  onNotify:(msg,isErr=false)=>{
+    const pf=$('portfolio-feedback');
+    if(pf && page==='portfolio'){pf.textContent=msg||'';pf.classList.toggle('is-error',Boolean(isErr&&msg));}
+    else notice(msg||'');
+  },
+});
+radarAutopilot=mountRadarAutopilot({
   getChannel:()=>channel,
+  getActiveChannels:()=>doc?.channels||[],
+  channelManagerUI:channelMgrUI,
   switchChannel:(slug,viewHash='overview')=>{
     if(slug && slug!==channel){
-      $('channel').value=slug;
-      $('channel').dispatchEvent(new Event('change'));
+      if([...$('channel').options].some(o=>o.value===slug)){
+        $('channel').value=slug;
+        $('channel').dispatchEvent(new Event('change'));
+      }else{
+        channel=slug;
+        history.replaceState(null,'','?channel='+encodeURIComponent(channel)+'#'+viewHash);
+        load(true);
+      }
     }
     location.hash=viewHash;
   },
@@ -113,7 +150,13 @@ function list(rows){
     const studio=/^[\w-]{11}$/.test(v.id||'')?'<a class="text-link" target="_blank" rel="noopener" href="https://studio.youtube.com/video/'+v.id+'/analytics/tab-overview/period-default">YouTube Studio ↗</a>':'';
     const storage=page==='library' && v.status==='public' && v.episode && !v.localArchived?'<button type="button" data-preview="'+esc(v.id)+'">Xem dung lượng MP4</button>':'';
     const cover=publicArt && v.art?thumb(img).replace('class="art"','class="art" data-fallback="'+esc(v.art)+'"'):thumb(img);
-    return '<div class="listrow">'+cover+'<div><strong>'+a(href,v.title)+'</strong><small>'+esc(detail)+'</small>'+(v.posting&&!v.localArchived?a(v.posting,'Lấy tệp đăng','text-link')+' · ':'')+studio+' '+storage+'</div><div class="state">'+status(v.status)+'</div><div class="count">'+fmt(v.views)+'<small>lượt xem</small></div></div>';
+    let packageLink='';
+    if(v.localArchived && doc.postingShelf?.[v.episode]){
+      packageLink=a('#posting/'+v.episode,'Xem tư liệu đăng','text-link');
+    }else if(v.posting && !v.localArchived){
+      packageLink=a(v.posting,'Lấy tệp đăng','text-link');
+    }
+    return '<div class="listrow">'+cover+'<div><strong>'+a(href,v.title)+'</strong><small>'+esc(detail)+'</small>'+(packageLink?packageLink+' · ':'')+studio+' '+storage+'</div><div class="state">'+status(v.status)+'</div><div class="count">'+fmt(v.views)+'<small>lượt xem</small></div></div>';
   }).join('')||empty('Chưa có video khớp.');
 }
 function library(){
@@ -125,13 +168,22 @@ function library(){
 
 function postingItems(){
   const items=new Map(Object.entries(doc.postingShelf || {}));
-  for(const row of doc.rows){
-    if(row.localArchived){items.delete(row.episode);continue;}
+  const archived=new Map();
+  for(const row of getRows()){
+    if(row.localArchived){
+      const pack=items.get(row.episode);
+      if(pack){
+        archived.set(row.episode,{...pack,archivedAt:row.localArchived,videoId:row.id});
+        items.delete(row.episode);
+      }
+      continue;
+    }
     if(row.posting==='/fieldnotes?episode='+row.episode && !items.has(row.episode)){
       items.set(row.episode,{title:row.title,existing:row.posting});
     }
   }
-  return items;
+  // Keep full packages first. A cleanup receipt retires the MP4, not the other files.
+  return new Map([...items,...archived]);
 }
 async function olderFieldnotesPackage(episode){
   const [catalogue,pack,aliases]=await Promise.all([
@@ -152,12 +204,20 @@ async function posting(){
   const items=postingItems(), select=$('post-episode');
   const fromLink=location.hash.split('/')[1];
   const preferred=doc.channel.id==='abyss-fieldnotes'?doc.checkpoint?.episode:null;
-  const current=[fromLink,select.value,preferred].find(id=>items.has(id)) || items.keys().next().value;
+  const current=items.has(fromLink) ? fromLink :
+    [select.value,preferred].find(id=>items.has(id) && !items.get(id).archivedAt) || items.keys().next().value;
   const signature=JSON.stringify([doc.channel.id,current,[...items],doc.postingError]);
   if(signature===postingVersion)return;
   postingVersion=signature;
   $('post-preview').replaceChildren();
-  select.replaceChildren(...Array.from(items,([id,p])=>new Option(id+' · '+p.title,id)));
+  const historyGroup=document.createElement('optgroup');
+  historyGroup.label='Tư liệu sau khi dọn MP4';
+  select.replaceChildren();
+  for(const [id,pack] of items){
+    const target=pack.archivedAt ? historyGroup : select;
+    target.append(new Option(id+' · '+pack.title,id));
+  }
+  if(historyGroup.childElementCount)select.append(historyGroup);
   select.disabled=!items.size;
   $('post-empty').textContent=doc.postingError || (items.size?'':'Kênh này chưa có gói đăng tay.');
   $('post-feedback').textContent='';
@@ -165,6 +225,9 @@ async function posting(){
   if(!current)return;
   select.value=current;
   let pack=items.get(current);
+  if(pack.archivedAt && !doc.postingError){
+    $('post-empty').textContent='Đã dọn MP4 trên máy ngày '+date(pack.archivedAt,false)+'.';
+  }
   $('post-existing').hidden=!pack.existing;
   $('post-package').hidden=!!pack.existing;
   if(pack.existing){
@@ -188,18 +251,33 @@ async function posting(){
     link.download=file.split('/').at(-1);link.textContent=label;
     return link;
   }
-  const mp4=download('Tải MP4',pack.video);
-  if(pack.format==='short'){
-    const player=document.createElement('video');
-    player.controls=true;player.loop=true;player.playsInline=true;player.preload='none';
-    player.src=mp4.href;
-    if(pack.covers?.[0])player.poster='/'+pack.covers[0];
-    player.setAttribute('aria-label',pack.title);
-    $('post-preview').append(player);
+  const files=$('post-files');
+  files.replaceChildren();
+  if(pack.archivedAt){
+    if(/^[\w-]{11}$/.test(pack.videoId || '')){
+      const watch=document.createElement('a');
+      watch.className='text-link';
+      watch.href='https://www.youtube.com/watch?v='+pack.videoId;
+      watch.target='_blank';
+      watch.rel='noopener noreferrer';
+      watch.textContent='Xem trên YouTube ↗';
+      files.append(watch);
+    }
+  }else{
+    const mp4=download('Tải MP4',pack.video);
+    files.append(mp4,renderActions(mp4.getAttribute('href'),message=>{
+      if(postingVersion===signature)$('post-feedback').textContent=message;
+    }));
+    if(pack.format==='short'){
+      const player=document.createElement('video');
+      player.controls=true;player.loop=true;player.playsInline=true;player.preload='none';
+      player.src=mp4.href;
+      if(pack.covers?.[0])player.poster='/'+pack.covers[0];
+      player.setAttribute('aria-label',pack.title);
+      $('post-preview').append(player);
+    }
   }
-  $('post-files').replaceChildren(mp4,renderActions(mp4.getAttribute('href'),message=>{
-    if(postingVersion===signature)$('post-feedback').textContent=message;
-  }),...pack.captions.map(file=>download('Tải phụ đề · '+file.split('/').at(-1),file)));
+  files.append(...pack.captions.map(file=>download('Tải phụ đề · '+file.split('/').at(-1),file)));
   const gallery=$('post-covers'),fieldnotes=doc.channel.id==='abyss-fieldnotes';
   (fieldnotes ? $('post-title') : $('post-preview')).after(gallery);
   gallery.replaceChildren(...pack.covers.map((file,i)=>{
@@ -677,8 +755,29 @@ async function load(force=false){
     googleRecovery(data.channel,data.observation.error);
     doc=data;
     if(force||sig!==version){version=sig;
-      morphOptions($('channel'),doc.channels.map(c=>({value:c.id,label:c.title})),channel);
+      const normName=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+      const optionItems=doc.channels.map(c=>{
+        const showSlug=c.slug && normName(c.title)!==normName(c.slug) && normName(c.title.replace(/&/g,'and'))!==normName(c.slug) && (c.nameSource==='youtube_oauth' || c.nameSource==='youtube_observed' || (c.localName && normName(c.localName)!==normName(c.title)));
+        return {value:c.id,label:showSlug?`${c.title} (${c.slug})`:c.title};
+      });
+      if(doc.channel.archived && !optionItems.some(o=>o.value===doc.channel.id)){
+        optionItems.push({value:doc.channel.id,label:`${doc.channel.title} (Lưu trữ)`});
+      }
+      morphOptions($('channel'),optionItems,channel);
       $('channel-name').textContent=doc.channel.title;
+      const metaStrip=$('channel-meta-strip');
+      if(metaStrip){
+        const parts=[];
+        if(doc.channel.slug)parts.push(`<code class="cm2-slug-chip">${esc(doc.channel.slug)}</code>`);
+        if(doc.channel.youtubeHandle)parts.push(`<span class="cm2-handle-pill">${esc(doc.channel.youtubeHandle)}</span>`);
+        if(doc.channel.authorized)parts.push('<span class="badge b-public">YouTube OAuth</span>');
+        if(doc.channel.scheduleSummary?.cadenceLabel)parts.push(`<span class="badge">${esc(doc.channel.scheduleSummary.cadenceLabel)}</span>`);
+        metaStrip.innerHTML=parts.join(' ');
+      }
+      const navBadge=$('portfolio-nav-badge');
+      if(navBadge){navBadge.textContent=String(doc.channels.length);navBadge.hidden=!doc.channels.length;}
+      const archBanner=$('archived-banner');
+      if(archBanner)archBanner.hidden=!doc.channel.archived;
       const src=doc.observation.source==='api'?'YouTube Data API':doc.observation.source==='feed'?'Feed YouTube':'Chưa có nguồn YouTube';
       $('fresh').textContent=src+' · Lần đọc thành công '+date(doc.observation.at)+' · Đồng bộ thời gian thực qua SSE (/api/events)'+(doc.analytics?.end?' · Analytics đến '+doc.analytics.end:'');
       navigate();
@@ -743,6 +842,17 @@ async function syncSources(publicOnly){
   }finally{syncRequests.delete(workspace);if(workspace===channel){syncButton();$('analytics-public').disabled=false;}}
 }
 $('sync').onclick=()=>syncSources(false);
+$('cm2-quick-add')?.addEventListener('click',()=>channelMgrUI.openCreateModal());
+$('edit-current-channel')?.addEventListener('click',()=>{if(doc?.channel?.id)channelMgrUI.openEditModal(doc.channel.id);});
+$('sync-yt-names')?.addEventListener('click',async()=>{
+  const btn=$('sync-yt-names');
+  if(!btn || btn.disabled)return;
+  btn.disabled=true;
+  try{await channelMgrUI.syncYoutubeNames();}finally{btn.disabled=false;}
+});
+$('archived-banner-restore')?.addEventListener('click',async()=>{
+  if(doc?.channel?.id)await channelMgrUI.restoreChannel(doc.channel.id);
+});
 $('analytics-public').onclick=()=>syncSources(true);
 $('search').addEventListener('input',()=>doc&&library());$('status').addEventListener('change',()=>doc&&library());
 $('videos').addEventListener('click',async event=>{
@@ -768,7 +878,7 @@ document.addEventListener('error',e=>{const i=e.target;if(i instanceof HTMLImage
 $('radar-scope').addEventListener('change',()=>{if(doc)radar();});
 function pollMonitor(){if(!document.hidden && !pendingLoad)load();}
 let sseReloadTimer=null;
-onStudioEvent(['monitor','youtube'],()=>{
+onStudioEvent(['monitor','youtube','channels','autopilot'],()=>{
   if(document.hidden || pendingLoad)return;
   if(sseReloadTimer)clearTimeout(sseReloadTimer);
   sseReloadTimer=setTimeout(()=>{sseReloadTimer=null;load();},220);

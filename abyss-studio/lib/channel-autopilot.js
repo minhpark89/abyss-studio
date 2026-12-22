@@ -11,6 +11,7 @@ import {consolidateChannelMemory} from './autodream.js';
 import {runRobloxHeadlessCI} from './content-multiplier.js';
 import {checklistStore} from './episode-checklist.js';
 import {channelBoard} from './channel-board.js';
+import {channelManager, createChannelManager, CHANNEL_TEMPLATES} from './channel-manager.js';
 import {youtubeStatus} from './youtube-dashboard.js';
 import {studioBus} from './event-bus.js';
 
@@ -107,16 +108,24 @@ export function createChannelAutopilot({
   symphonyDaemon = null,
   checklists = checklistStore,
   board = channelBoard,
+  manager = null,
 } = {}) {
   const rootDir = path.join(baseData, 'autopilot');
   const configFile = path.join(rootDir, 'config.json');
   const lastCycleFile = path.join(rootDir, 'last-cycle.json');
   const optDir = path.join(rootDir, 'optimizations');
   const backupsDir = path.join(rootDir, 'workflow-backups');
+  const chMgr = manager || (baseData === data && baseProduction === production && board === channelBoard
+    ? channelManager
+    : createChannelManager({baseDataRoot, baseData, baseProduction, board}));
+
+  function listActiveSlugs() {
+    return listChannelSlugs(baseProduction).filter(slug => !chMgr.isChannelHiddenOrArchived(slug));
+  }
 
   function loadAllConfigs() {
     const saved = readJSON(configFile, {schema: 1, channels: {}}) || {schema: 1, channels: {}};
-    const slugs = listChannelSlugs(baseProduction);
+    const slugs = listActiveSlugs();
     const out = {};
     for (const slug of slugs) {
       const wf = loadChannelWorkflow(slug, baseProduction);
@@ -388,13 +397,13 @@ export function createChannelAutopilot({
   }
 
   async function buildPortfolioSnapshot() {
-    const slugs = listChannelSlugs(baseProduction);
+    const resolvedAll = chMgr.resolveAllChannels({includeArchived: true});
+    const resolvedBySlug = new Map(resolvedAll.active.filter(c => c.slug).map(c => [c.slug, c]));
+    const slugs = listActiveSlugs();
     const configs = loadAllConfigs();
     const growthByCh = new Map(listGrowthPlans().map(p => [p.channel, p]));
     const radarAll = radar ? radar.getLatest('all') : {channels: {}};
     const boardDoc = board.read();
-    const ytAll = youtubeStatus().channels || [];
-    const links = readJSON(path.join(baseData, 'channel-links.json'), {}) || {};
     let fleetSnap = {nodes: [], channel_owners: [], approvals: []};
     if (fleetHub) {
       try { fleetSnap = await fleetHub.overview({refreshSelf: false}); } catch {}
@@ -406,6 +415,7 @@ export function createChannelAutopilot({
       const cp = readJSON(path.join(baseProduction, 'channels', slug, 'checkpoint.json'), {}) || {};
       const wf = loadChannelWorkflow(slug, baseProduction);
       const cfg = configs[slug] || defaultChannelConfig(slug, wf);
+      const resCh = resolvedBySlug.get(slug);
       const owner = ownerByCh.get(slug);
       const growth = growthByCh.get(slug) || null;
       const optDoc = readJSON(path.join(optDir, `${slug}.json`), {items: []}) || {items: []};
@@ -414,20 +424,22 @@ export function createChannelAutopilot({
       const topKey = (radarCh?.keys || []).find(k => !k.covered_already) || (radarCh?.keys || [])[0] || null;
       const pendingApprovals = (fleetSnap.approvals || []).filter(a => a.channel_slug === slug && a.status === 'pending');
 
-      const chNameLow = (cp.name || '').trim().toLowerCase();
-      const boardCh = (boardDoc.channels || []).find(c => (c.name || '').trim().toLowerCase() === chNameLow);
-      const openTasks = boardCh ? (boardDoc.tasks || []).filter(t => t.channelId === boardCh.id && t.stage !== 'done').length : 0;
+      const boardId = resCh?.boardId || null;
+      const openTasks = boardId ? (boardDoc.tasks || []).filter(t => t.channelId === boardId && t.stage !== 'done').length : 0;
 
-      const ytId = cp.youtube_channel_id || links[slug] || (slug === 'abyss-fieldnotes' ? 'UC0HHGW2X_MPmuB8CQ_HzV_Q' : (slug === 'weather-casebook' ? 'UCrTkobPvAIWmyQMqqojUOnA' : null));
-      const ytAuth = Boolean(ytId && ytAll.some(y => y.id === ytId && y.authorized));
-      const obs = ytId ? (readJSON(path.join(baseData, 'channel-observations', `${ytId}.json`), {}) || {}) : {};
-      const publicVideos = (obs.videos || []).filter(v => v.status === 'public').length;
+      const ytId = resCh?.yt || null;
+      const ytAuth = Boolean(resCh?.authorized);
+      const publicVideos = resCh?.publicVideoCount ?? 0;
       const activeChecklists = allChecklists.filter(c => c.channel === slug && c.status !== 'completed');
+      const readiness = resCh?.readiness || {code: 'in_progress', label: 'Đang sản xuất', tone: 'muted', postingReady: false, postingEpisode: null, postingCount: 0, reviewUrl: null};
 
       // Compute clear #1 next priority action for the operator
       let priority_action = cp.next || 'Chưa ghi bước tiếp theo.';
       let priority_kind = 'continue';
-      if (pendingApprovals.length > 0) {
+      if (readiness.postingReady && resCh?.scheduleSummary?.dueToday) {
+        priority_action = `Hôm nay đến lịch (${resCh.scheduleSummary.nextSlotLabel}) · Gói ${readiness.postingEpisode || cp.episode} đã sẵn sàng đăng tay!`;
+        priority_kind = 'ready';
+      } else if (pendingApprovals.length > 0) {
         priority_action = `Duyệt ${pendingApprovals.length} cổng HITL đang chờ (${pendingApprovals[0].gate_kind}: ${pendingApprovals[0].episode})`;
         priority_kind = 'approval';
       } else if (pendingOpts > 0) {
@@ -439,8 +451,21 @@ export function createChannelAutopilot({
       }
 
       return {
+        id: slug,
         slug,
-        name: cp.name || slug,
+        name: resCh?.title || cp.name || slug,
+        local_name: resCh?.localName || cp.name || slug,
+        youtube_id: ytId,
+        youtube_title: resCh?.youtubeTitle || null,
+        youtube_handle: resCh?.youtubeHandle || '',
+        youtube_thumbnail: resCh?.youtubeThumbnail || '',
+        youtube_synced_at: resCh?.youtubeSyncedAt || null,
+        name_source: resCh?.nameSource || 'checkpoint',
+        niche: resCh?.niche || '',
+        color: resCh?.color || 'sea',
+        template: resCh?.template || 'custom',
+        board_id: boardId,
+        fixed_youtube: Boolean(resCh?.fixed),
         episode: cp.episode || '—',
         title: cp.title || '',
         status: cp.status || '',
@@ -451,15 +476,30 @@ export function createChannelAutopilot({
         language: wf.language,
         mode: cfg.mode,
         daily_radar_enabled: cfg.daily_radar_enabled,
-        owner_node: owner?.owner_node_id || 'local',
+        owner_node: owner?.owner_node_id || resCh?.assignedNode || 'laptop-burst',
+        assigned_node: resCh?.assignedNode || owner?.owner_node_id || 'laptop-burst',
         youtube_authorized: ytAuth,
         public_videos: publicVideos,
+        subscriber_count: resCh?.subscriberCount ?? null,
+        last_published_at: resCh?.lastPublishedAt || null,
+        days_since_last_publish: resCh?.daysSinceLastPublish ?? null,
         median_views: growth?.median_views ?? null,
         best_archetype: growth?.packaging_bandit?.exploit_best || null,
         pending_approvals: pendingApprovals.length,
         pending_optimizations: pendingOpts,
         open_tasks: openTasks,
         active_checklists: activeChecklists.length,
+        schedule: resCh?.schedule || null,
+        schedule_summary: resCh?.scheduleSummary || null,
+        manual_ready: readiness.code,
+        manual_ready_label: readiness.label,
+        manual_ready_tone: readiness.tone,
+        posting_ready: Boolean(readiness.postingReady),
+        posting_episode: readiness.postingEpisode || null,
+        posting_count: readiness.postingCount || 0,
+        review_url: readiness.reviewUrl || null,
+        studio_url: resCh?.studioUrl || null,
+        studio_upload_url: resCh?.studioUploadUrl || null,
         top_key: topKey ? {
           key_id: topKey.key_id,
           keyword: topKey.keyword,
@@ -473,6 +513,20 @@ export function createChannelAutopilot({
       };
     });
 
+    const archivedChannels = resolvedAll.archived.map(c => ({
+      id: c.id,
+      slug: c.slug,
+      name: c.title,
+      local_name: c.localName,
+      youtube_id: c.yt,
+      youtube_handle: c.youtubeHandle,
+      episode: c.cp?.episode || '—',
+      board_id: c.boardId,
+      archived_at: c.archivedAt,
+      archived_reason: c.archivedReason || '',
+    }));
+
+    const calendar7d = chMgr.buildCalendar7Days(resolvedAll.active);
     const lastCycle = readJSON(lastCycleFile, null);
     return {
       at: new Date().toISOString(),
@@ -482,10 +536,20 @@ export function createChannelAutopilot({
         pending_optimizations: channels.reduce((s, c) => s + c.pending_optimizations, 0),
         breakout_keys: channels.reduce((s, c) => s + c.breakout_count, 0),
         semi_auto_channels: channels.filter(c => c.mode === 'semi_auto' || c.mode === 'overnight_pilot').length,
+        youtube_authorized: channels.filter(c => c.youtube_authorized).length,
+        due_today: channels.filter(c => c.schedule_summary?.dueToday).length,
+        due_tomorrow: channels.filter(c => c.schedule_summary?.dueTomorrow).length,
+        ready_to_post: channels.filter(c => c.posting_ready).length,
+        archived_channels: archivedChannels.length,
+        unbound_youtube: resolvedAll.unboundYoutube.length,
       },
       radar_day: radarAll.day || null,
       radar_generated_at: radarAll.generated_at || null,
       last_cycle: lastCycle,
+      calendar_7d: calendar7d,
+      unbound_youtube: resolvedAll.unboundYoutube,
+      archived_channels: archivedChannels,
+      templates: CHANNEL_TEMPLATES,
       channels,
     };
   }

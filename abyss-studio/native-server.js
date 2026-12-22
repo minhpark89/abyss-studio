@@ -31,6 +31,7 @@ import {autoresearchStatus} from './lib/autoresearch.js';
 import {planLocalization,runRobloxHeadlessCI} from './lib/content-multiplier.js';
 import {createNicheRadar} from './lib/niche-radar.js';
 import {createChannelAutopilot} from './lib/channel-autopilot.js';
+import {createScheduleRunner} from './lib/schedule-runner.js';
 import {listReviewAssets,getWaveformPeaks,getContactSheet,resolveSheetImage,getReviewContext,readSubtitleAsVtt,discoverChannelSceneDag} from './lib/review-media.js';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -44,6 +45,7 @@ import {apiJSON} from './lib/muse-api-client.js';
 import {addMuseAccount,manageMuseAccount,setVideoRouting} from './lib/muse-accounts.js';
 import {getMuseProxyStatus,saveMuseProxy,testMuseProxy} from './lib/muse-proxy.js';
 import {channelBoard} from './lib/channel-board.js';
+import {channelManager} from './lib/channel-manager.js';
 import {fieldnotes, recordMetrics, updateFeed} from './lib/fieldnotes.js';
 import {productionIndex} from './lib/production-index.js';
 import {runtimeSnapshot} from './lib/runtime-monitor.js';
@@ -65,7 +67,20 @@ function boardView(board){
  const ep=productionIndex.snapshot().episode;
  const review=ep?.review,build=ep?.build;
  const playable=['hook_preview','full_episode'].includes(review?.kind)&&build?.review_page&&fs.existsSync(path.join(dataRoot,build.review_page));
- return {...board,workspaces:monitorWorkspaces(),review:playable?{kind:review.kind,title:ep.id+' · '+ep.title,url:'/'+build.review_page,poster:'/'+review.thumbnail}:null};
+ const snap=channelManager.getCatalogSnapshot();
+ return {
+  ...board,
+  workspaces:monitorWorkspaces(),
+  archivedWorkspaces:snap.archived.map(c=>({
+   id:c.id,slug:c.slug,title:c.title,localName:c.localName,boardId:c.boardId,yt:c.yt,
+   archivedAt:c.archivedAt,archivedReason:c.archivedReason,
+   checkpoint:c.cp?{episode:c.cp.episode,title:c.cp.title,next:c.cp.next}:null,
+  })),
+  unboundYoutube:snap.unboundYoutube,
+  templates:snap.templates,
+  calendar7d:snap.calendar7d,
+  review:playable?{kind:review.kind,title:ep.id+' · '+ep.title,url:'/'+build.review_page,poster:'/'+review.thumbnail}:null,
+ };
 }
 const factoryDashboard=()=>import(pathToFileURL(path.resolve(root,'../codex-video-factory/core/dashboard_4320/route.mjs')).href);
 let telegramHITL;
@@ -89,6 +104,7 @@ if(telegramHITL.status().enabled&&role!=='worker')telegramHITL.startPolling();
 const symphonyDaemon=createSymphonyDaemon({fleetHub});
 const nicheRadar=createNicheRadar({fleetHub});
 const channelAutopilot=createChannelAutopilot({radar:nicheRadar,fleetHub,symphonyDaemon});
+const scheduleRunner=createScheduleRunner({fleetHub,autopilot:channelAutopilot,symphonyDaemon,channelManager});
 const execFileAsync=promisify(execFile);
 const VOICE_QA_EXTS=['.wav','.mp4','.m4a','.mp3','.flac','.ogg','.mkv','.mov'];
 function resolveWorkspaceSafePath(rawInput,{allowedExts=null,expectDir=false,allowRootFallback=true}={}){
@@ -528,6 +544,54 @@ const server=http.createServer(async(req,res)=>{
     }
     return json(res,{error:'Phương thức không hợp lệ.'},405);
   }
+  if(route.startsWith('/api/scheduler/')){
+    authorizeFleetRequest(req,{activeRole:role});
+    if(req.method==='GET'){
+      if(route==='/api/scheduler/status'){
+        const params=new URL(req.url,'http://'+host).searchParams;
+        return json(res,await scheduleRunner.getStatus({
+          node:params.get('node')||null,
+          profile:params.get('profile')||null,
+          forceTasks:params.get('refresh')==='1',
+        }));
+      }
+      return json(res,{error:'Không tìm thấy thao tác Lập lịch.'},404);
+    }
+    if(req.method==='POST'){
+      let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>256*1024)throw Error('Nội dung quá dài.');}
+      let input;try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
+      if(route==='/api/scheduler/check'){
+        return json(res,await scheduleRunner.evaluateSchedulePlan({
+          node:input.node||null,
+          profile:input.profile||null,
+          channels:Array.isArray(input.channels)?input.channels:(input.channel?[input.channel]:null),
+          force:input.force===true,
+          includeMuse:true,
+          includeTelemetry:true,
+        }));
+      }
+      if(route==='/api/scheduler/run'){
+        const out=await scheduleRunner.dispatchRun({
+          channel:input.channel||null,
+          channels:Array.isArray(input.channels)?input.channels:null,
+          targetNode:input.targetNode||input.target_node||input.node||null,
+          profile:input.profile||null,
+          mode:input.mode||'prepare',
+          episode:input.episode||null,
+          execute:input.execute===undefined?null:Boolean(input.execute),
+          dryRun:input.dryRun===true||input.dry_run===true,
+          offline:input.offline===true,
+          wakeMuse:input.wakeMuse===undefined?null:Boolean(input.wakeMuse),
+          syncYoutube:input.syncYoutube===undefined?null:Boolean(input.syncYoutube),
+          force:input.force===true,
+          hubUrl:input.hubUrl||input.hub_url||null,
+        });
+        return json(res,out,out.busy?409:200);
+      }
+      return json(res,{error:'Không có thao tác Lập lịch này.'},404);
+    }
+    return json(res,{error:'Phương thức không hợp lệ.'},405);
+  }
   if(route.startsWith('/api/growth/')){
     authorizeFleetRequest(req,{activeRole:role});
     if(req.method==='GET'){
@@ -623,7 +687,18 @@ const server=http.createServer(async(req,res)=>{
     const {updateRegistry}=await factoryDashboard();
     return json(res,updateRegistry(input));
    }
-   if(route==='/api/studio/channels'){const out=boardView(channelBoard.mutate(input.action,input));studioBus.emit('channels.changed',{action:input.action});return json(res,out);}
+   if(route==='/api/studio/channels'){
+    if(input.action==='channel.archive'){channelManager.archiveChannel(input.id||input.slug,{reason:input.reason});return json(res,boardView(channelBoard.read()));}
+    if(input.action==='channel.restore'){channelManager.restoreChannel(input.id||input.slug);return json(res,boardView(channelBoard.read()));}
+    if(input.action==='channel.delete'){channelManager.deleteChannelFromApp(input.id||input.slug,{reason:input.reason});return json(res,boardView(channelBoard.read()));}
+    const out=boardView(channelBoard.mutate(input.action,input));studioBus.emit('channels.changed',{action:input.action});return json(res,out);
+   }
+   if(route==='/api/studio/channels/create'){return json(res,channelManager.createChannel(input),201);}
+   if(route==='/api/studio/channels/update'){return json(res,channelManager.updateChannel(input.id||input.channel||input.slug,input));}
+   if(route==='/api/studio/channels/archive'){return json(res,channelManager.archiveChannel(input.id||input.channel||input.slug,input));}
+   if(route==='/api/studio/channels/restore'){return json(res,channelManager.restoreChannel(input.id||input.channel||input.slug));}
+   if(route==='/api/studio/channels/delete'){return json(res,channelManager.deleteChannelFromApp(input.id||input.channel||input.slug,input));}
+   if(route==='/api/studio/channels/sync-youtube'){return json(res,await channelManager.syncYoutubeNames({channel:input.channel||null,liveApi:input.liveApi!==false}));}
    if(route==='/api/studio/muse/accounts')return json(res,await addMuseAccount(input),201);
    if(/^\/api\/studio\/muse\/account-(session|rename|delete|check)$/.test(route))return json(res,await manageMuseAccount(route.split('/').at(-1),input));
    if(route==='/api/studio/muse/video-routing')return json(res,await setVideoRouting(input));
@@ -692,7 +767,7 @@ const server=http.createServer(async(req,res)=>{
   if(/^\/production\/channels\/[a-z0-9-]+\/day-count\/season-\d{2}\/episode-\d{2}\/proposal\.html$/.test(route))
     return file(req,res,path.join(dataRoot,route.slice(1)));
   if(['/control-room','/control-room/'].includes(route))return file(req,res,path.join(root,'public/control-room.html'));
-  if(['/control-room.css','/control-room.js','/daily-plan.js','/fleet-panel.js','/radar-autopilot.js','/command-palette.js','/inbox-review.js','/observability.js','/published-media-ui.js','/app-controls.css','/tokens.css','/sse-client.js','/ui-icons.svg'].includes(route))return file(req,res,path.join(root,'public',route.slice(1)));
+  if(['/control-room.css','/control-room.js','/channel-manager-ui.js','/daily-plan.js','/fleet-panel.js','/radar-autopilot.js','/command-palette.js','/inbox-review.js','/observability.js','/published-media-ui.js','/app-controls.css','/tokens.css','/sse-client.js','/ui-icons.svg'].includes(route))return file(req,res,path.join(root,'public',route.slice(1)));
   if(route.startsWith('/vendor/')){
    const target=path.resolve(root,'public',decodeURIComponent(route.slice(1))),relative=path.relative(path.join(root,'public/vendor'),target);
    if(relative.startsWith('..')||path.isAbsolute(relative)||!['.js','.mjs','.css','.map','.woff2'].includes(path.extname(target).toLowerCase()))return json(res,{error:'Tệp vendor không hợp lệ.'},403);
@@ -709,6 +784,7 @@ const server=http.createServer(async(req,res)=>{
   if(route==='/api/native'||route==='/api/studio')return json(res,await studioSnapshot());
   if(route==='/api/studio/events')return events(req,res);
   if(route==='/api/studio/channels')return json(res,boardView(channelBoard.read()));
+  if(route==='/api/studio/channels/catalog')return json(res,channelManager.getCatalogSnapshot());
   if(route==='/api/studio/runtime')return json(res,await runtimeSnapshot());
   if(route==='/api/studio/backends')return json(res,backendReport());
   if(route==='/api/studio/gateway')return json(res,await gatewayStatus());

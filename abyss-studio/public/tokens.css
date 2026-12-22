@@ -3837,3 +3837,783 @@ dialog.evidence-dialog .ev-vid-card:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ==========================================================================
+ * Channel Manager v2 — Real YouTube Identity, 7-Day Publishing Calendar & Modals
+ * ========================================================================== */
+.cm2-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 2px 7px;
+}
+.cm2-side-head label {
+  margin: 0 !important;
+}
+.cm2-side-add {
+  padding: 3px 8px !important;
+  font-size: 11px !important;
+  font-weight: 700;
+  white-space: nowrap;
+  flex: none;
+  border-radius: 99px !important;
+  background: var(--accent-teal-dim) !important;
+  border-color: oklch(76.5% 0.125 178 / 0.45) !important;
+  color: var(--accent-teal) !important;
+  cursor: pointer;
+}
+.cm2-side-add:hover {
+  background: oklch(34% 0.075 178) !important;
+  color: var(--text-primary) !important;
+}
+
+.cm2-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.cm2-title-row .overline {
+  margin: 0 !important;
+}
+.cm2-meta-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cm2-slug-chip {
+  font-family: var(--font-mono);
+  font-size: 11px !important;
+  padding: 2px 6px !important;
+  border-radius: 5px;
+  background: var(--surface-0) !important;
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+.cm2-handle-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-teal);
+}
+.heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.heading-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.heading-actions .ui-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.cm2-archived-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 15px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  background: var(--accent-amber-dim);
+  border: 1px solid oklch(81.5% 0.145 80 / 0.42);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.cm2-unbound-banner {
+  border-color: oklch(76.5% 0.125 178 / 0.45) !important;
+  background: linear-gradient(120deg, oklch(21.5% 0.026 184), var(--surface-2)) !important;
+}
+.cm2-unbound-head h3 {
+  margin: 2px 0 8px;
+  font-size: 16px;
+}
+.cm2-unbound-list {
+  display: grid;
+  gap: 8px;
+}
+.cm2-unbound-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+}
+.cm2-unbound-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cm2-unbound-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cm2-bind-select {
+  padding: 5px 9px !important;
+  font-size: 12.5px !important;
+}
+
+/* 7-Day Publishing Schedule Matrix */
+.cm2-calendar-card .card-head {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cm2-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.cm2-dot-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cm2-dot-legend i,
+.cm2-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--text-muted);
+}
+.cm2-dot-legend i.is-ready,
+.cm2-dot.is-ready { background: var(--accent-teal); box-shadow: 0 0 0 3px var(--accent-teal-dim); }
+.cm2-dot-legend i.is-review,
+.cm2-dot.is-review { background: var(--accent-amber); box-shadow: 0 0 0 3px var(--accent-amber-dim); }
+.cm2-dot-legend i.is-work,
+.cm2-dot.is-work { background: var(--accent-blue); }
+
+.cm2-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+.cm2-cal-day {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 112px;
+  padding: 9px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+}
+.cm2-cal-day.is-today {
+  border-color: oklch(76.5% 0.125 178 / 0.55);
+  background: oklch(19.5% 0.022 184);
+}
+.cm2-cal-day.is-tomorrow {
+  border-color: oklch(81.5% 0.145 80 / 0.42);
+}
+.cm2-cal-day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.cm2-cal-day-head strong {
+  font-size: 12px;
+  color: var(--text-primary);
+}
+.cm2-cal-day-head small {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+.cm2-cal-slots {
+  display: grid;
+  gap: 6px;
+}
+.cm2-cal-slot {
+  display: grid !important;
+  gap: 3px;
+  text-align: left;
+  padding: 6px 8px !important;
+  border-radius: 6px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border-subtle) !important;
+  cursor: pointer;
+}
+.cm2-cal-slot:hover {
+  border-color: var(--accent-teal) !important;
+  background: var(--surface-3) !important;
+}
+.cm2-cal-slot-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cm2-cal-slot-top strong {
+  font-size: 11.5px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cm2-cal-slot-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+.cm2-cal-slot-meta em {
+  font-style: normal;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-0);
+  color: var(--text-muted);
+}
+.cm2-cal-empty {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  padding: 6px 2px;
+}
+
+/* Filter Pills & Upgraded Portfolio Channel Cards */
+.cm2-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.cm2-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px !important;
+  border-radius: 99px !important;
+  font-size: 12.5px !important;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cm2-pill span {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--surface-1);
+  color: var(--text-secondary);
+}
+.cm2-pill[aria-pressed="true"] {
+  background: var(--accent-teal-dim) !important;
+  border-color: var(--accent-teal) !important;
+  color: var(--accent-teal) !important;
+}
+.cm2-pill[aria-pressed="true"] span {
+  background: oklch(30% 0.06 178);
+  color: var(--text-primary);
+}
+
+.cm2-card-id {
+  min-width: 0;
+  flex: 1;
+}
+.cm2-card-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 3px;
+}
+.cm2-card-title-line h3 {
+  margin: 0 !important;
+}
+.cm2-card-sub {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.cm2-schedule-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+}
+.cm2-schedule-strip.is-today {
+  border-color: oklch(76.5% 0.125 178 / 0.55);
+  background: oklch(20% 0.025 180 / 0.72);
+}
+.cm2-schedule-strip.is-tomorrow {
+  border-color: oklch(81.5% 0.145 80 / 0.45);
+}
+.cm2-schedule-strip > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.cm2-schedule-strip small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+.cm2-schedule-strip strong,
+.cm2-schedule-strip span {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+.cm2-schedule-strip span {
+  color: var(--text-secondary);
+}
+
+.cm2-card-actions {
+  align-items: center;
+}
+.cm2-action-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  color: var(--accent-teal) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none !important;
+}
+.cm2-action-link:hover {
+  border-color: var(--accent-teal);
+  background: oklch(30% 0.02 210);
+}
+.cm2-btn-subtle-danger {
+  color: var(--accent-rose) !important;
+  border-color: oklch(68.5% 0.165 18 / 0.38) !important;
+}
+.cm2-btn-subtle-danger:hover {
+  background: var(--accent-rose-dim) !important;
+  border-color: var(--accent-rose) !important;
+}
+
+.cm2-archived-list {
+  display: grid;
+  gap: 10px;
+}
+.cm2-archived-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Channel Manager v2 Dark Cinema Dialogs */
+dialog.cm2-dialog {
+  width: min(680px, 94vw);
+  max-height: 90vh;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 15px;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  box-shadow: 0 28px 64px -14px oklch(0% 0 0 / 0.85);
+  overflow: hidden;
+}
+dialog.cm2-dialog-sm {
+  width: min(520px, 92vw);
+}
+dialog.cm2-dialog::backdrop {
+  background: oklch(8% 0.014 220 / 0.74);
+  backdrop-filter: blur(8px);
+}
+.cm2-dialog-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+}
+.cm2-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+}
+.cm2-dialog-head .overline {
+  margin: 0 0 3px;
+  color: var(--accent-teal) !important;
+}
+.cm2-dialog-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.cm2-icon-btn {
+  padding: 5px 10px !important;
+  cursor: pointer;
+}
+.cm2-dialog-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  display: grid;
+  gap: 14px;
+}
+.cm2-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 13px 20px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+}
+.cm2-dialog :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  width: 100%;
+  min-width: 0;
+}
+.cm2-dialog button {
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  padding: 7px 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cm2-dialog button.btn-primary {
+  background: oklch(34% 0.075 178);
+  border-color: var(--accent-teal);
+}
+.cm2-dialog button.cm-btn-danger {
+  background: var(--accent-rose-dim);
+  border-color: var(--accent-rose);
+  color: var(--accent-rose);
+}
+.cm2-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.cm2-field {
+  display: grid;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 0;
+}
+.cm2-wide {
+  grid-column: 1 / -1;
+}
+.cm2-subbox,
+.cm2-oauth-box {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+}
+.cm2-box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cm2-inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.cm2-oauth-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cm2-oauth-chip {
+  display: grid !important;
+  text-align: left;
+  gap: 2px;
+  padding: 7px 11px !important;
+}
+.cm2-oauth-chip[aria-pressed="true"] {
+  border-color: var(--accent-teal) !important;
+  background: var(--accent-teal-dim) !important;
+}
+.cm2-oauth-chip small {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+}
+.cm2-safety-callout {
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-teal-dim);
+  border: 1px solid oklch(76.5% 0.125 178 / 0.42);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.cm2-radio-stack {
+  display: grid;
+  gap: 8px;
+}
+.cm2-radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+.cm2-radio-card input {
+  margin-top: 3px;
+  accent-color: var(--accent-teal);
+}
+.cm2-radio-card.is-danger input {
+  accent-color: var(--accent-rose);
+}
+.cm2-radio-card span {
+  display: grid;
+  gap: 3px;
+}
+.cm2-radio-card small {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+.cm2-dialog-error {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-rose-dim);
+  border: 1px solid oklch(68.5% 0.165 18 / 0.45);
+  color: var(--accent-rose);
+  font-size: 12.5px;
+}
+
+/* Native Board (#panel-channels) Channel Manager v2 enhancements */
+#panel-channels .badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 650;
+  background: var(--surface-3);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+#panel-channels .badge.b-public {
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
+  border-color: oklch(76% 0.125 178 / 0.38);
+}
+.cm2-board-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.cm2-tile-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.cm2-archived-board-drawer {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+}
+.cm2-archived-board-drawer summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* Đợt 2 — 2-Machine Auto Check & Render Scheduler Card */
+.sched2-card {
+  display: grid;
+  gap: 12px;
+}
+.sched2-machines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.sched2-machine-box {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+}
+.sched2-machine-box.is-local {
+  border-color: oklch(76.5% 0.125 178 / 0.42);
+}
+.sched2-machine-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sched2-machine-head h3 {
+  margin: 0 0 3px;
+  font-size: 14.5px;
+  color: var(--text-primary);
+}
+.sched2-machine-head small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+.sched2-rows {
+  display: grid;
+  gap: 7px;
+}
+.sched2-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+}
+.sched2-row-info {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+.sched2-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.sched2-row-title code {
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--surface-3);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.sched2-row-info small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+.sched2-row-act {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+}
+.sched2-row-act button {
+  padding: 4px 10px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap;
+}
+.sched2-cli-fold {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+}
+.sched2-cli-fold summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.sched2-cli-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.sched2-cli-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border-strong) !important;
+}
+.sched2-cli-chip code {
+  font-family: var(--font-mono);
+  color: var(--accent-teal);
+}
+.sched2-cli-chip span {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 1120px) {
+  .cm2-cal-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sched2-machines {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .cm2-cal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cm2-schedule-strip {
+    grid-template-columns: 1fr;
+  }
+  .cm2-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .sched2-card .card-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

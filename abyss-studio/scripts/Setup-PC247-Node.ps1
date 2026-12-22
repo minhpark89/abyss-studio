@@ -18,6 +18,8 @@ param(
   [switch]$InstallAccelerators,
   [switch]$RunVmafTune,
   [switch]$InstallDailyAutopilot,
+  [switch]$InstallOvernightScheduler,
+  [string]$OvernightTime = '01:00',
   [switch]$DryRun
 )
 
@@ -97,6 +99,15 @@ if ($InstallDailyAutopilot -and -not $DryRun) {
   if (Test-Path $taskScript) {
     Write-Host "`n[Step 6] Cai lich Tu hanh sang 07:30 (Semi-Auto 2 cong)..." -ForegroundColor Cyan
     & $taskScript
+  }
+}
+
+# 6.5 Optional Dot 2 Overnight Single-GPU Scheduler (01:00 VN)
+if ($InstallOvernightScheduler -and -not $DryRun) {
+  $schedScript = Join-Path $studioRoot 'scripts\install-node-scheduler.ps1'
+  if (Test-Path $schedScript) {
+    Write-Host "`n[Step 6.5] Cai lich Dot 2 PC 24/7 Overnight Single-GPU ($OvernightTime VN)..." -ForegroundColor Cyan
+    & $schedScript -Profile pc247-overnight -Time $OvernightTime
   }
 }
 
