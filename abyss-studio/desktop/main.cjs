@@ -15,8 +15,17 @@ let window,tray,quitting=false,booting=true,services={studio:false,api:false};
 function record(){
  fs.writeFileSync(runtimeFile,JSON.stringify({at:new Date().toISOString(),pid:process.pid,running:!quitting,visible:!!window&&!window.isDestroyed()&&window.isVisible(),tray:!!tray&&!tray.isDestroyed(),booting,services,mode:'background-api-with-desktop-ui',automatic_browser_launches:0},null,2));
 }
-function show(tab){
+async function show(tab){
  if(!window||window.isDestroyed())return;
+ if(!booting){
+  const alive=await fetch(studioOrigin+'/api/studio/runtime',{signal:AbortSignal.timeout(1200)}).then(r=>r.ok).catch(()=>false);
+  if(!alive){
+   booting=true;record();
+   try{services=await ensureServices();}catch{}
+   booting=false;record();
+   if(services.studio)window.loadURL(workspaceURL(tab||'channels'));
+  }
+ }
  if(!tab && !booting && !window.isVisible()){
   const current=window.webContents.getURL();
   if(local(current)){
@@ -78,6 +87,16 @@ if(!app.requestSingleInstanceLock({mainMenu:process.argv.includes('--main-menu')
   window.on('close',event=>{if(!quitting){event.preventDefault();hide();}});
   window.on('show',record);window.on('hide',record);
   window.webContents.on('did-create-window',child=>guard(child.webContents));guard(window.webContents);
+  let recovering=false;
+  window.webContents.on('did-fail-load',async(_ev,code,_desc,failedUrl,isMainFrame)=>{
+   if(!isMainFrame||recovering||quitting||code===-3)return;
+   if(failedUrl&&!local(failedUrl))return;
+   recovering=true;
+   try{
+    services=await ensureServices();record();
+    if(services.studio&&window&&!window.isDestroyed())await window.loadURL(failedUrl||workspaceURL(startTab));
+   }finally{recovering=false;}
+  });
   tray=createTray({show,hide,quit:()=>app.quit()});
   window.once('ready-to-show',()=>show());
   await window.loadFile(path.join(__dirname,'starting.html'));

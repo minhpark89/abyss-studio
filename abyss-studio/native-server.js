@@ -839,6 +839,11 @@ for(const sig of ['SIGINT','SIGTERM']){
 server.listen(Number(process.env.NATIVE_STUDIO_PORT||4320),bindHost,()=>{
  const url='http://127.0.0.1:'+server.address().port;
  studioBus.startWatchers();
- if(server.address().port===4320){fs.mkdirSync(data,{recursive:true});fs.writeFileSync(path.join(data,'native-app-runtime.json'),JSON.stringify({pid:process.pid,url,role,bind:bindHost,at:new Date().toISOString()}));}
+ if(server.address().port===4320){
+  let releaseVersion='';try{releaseVersion=JSON.parse(fs.readFileSync(path.join(root,'desktop/release.json'),'utf8')).version||'';}catch{}
+  let serverMtimeMs=0;try{serverMtimeMs=Math.round(fs.statSync(path.join(root,'native-server.js')).mtimeMs);}catch{}
+  fs.mkdirSync(data,{recursive:true});
+  fs.writeFileSync(path.join(data,'native-app-runtime.json'),JSON.stringify({pid:process.pid,url,role,bind:bindHost,version:releaseVersion,serverMtimeMs,at:new Date().toISOString()}));
+ }
  console.log(`Abyss native production (${role}): ${url} [bind=${bindHost}]`);
 });

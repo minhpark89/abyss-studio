@@ -37,11 +37,54 @@ async function ensureProfileProxyService(primary=4320,companion=4321){
  }
  return false;
 }
+function currentReleaseInfo(){
+ let version='';try{version=JSON.parse(fs.readFileSync(path.join(root,'desktop/release.json'),'utf8')).version||'';}catch{}
+ let serverMtimeMs=0;try{serverMtimeMs=Math.round(fs.statSync(path.join(root,'native-server.js')).mtimeMs);}catch{}
+ return {version,serverMtimeMs};
+}
+function readRuntimeMeta(){
+ try{return JSON.parse(fs.readFileSync(path.join(dataDir,'native-app-runtime.json'),'utf8'));}catch{return null;}
+}
+async function isStudioBackendFresh(){
+ if(!(await reachable(studioOrigin+'/api/studio/runtime')))return false;
+ if(port===4320){
+  const rt=readRuntimeMeta();
+  const rel=currentReleaseInfo();
+  if(rt){
+   if(rel.version&&rt.version!==rel.version)return false;
+   if(rel.serverMtimeMs&&rt.serverMtimeMs&&rt.serverMtimeMs<rel.serverMtimeMs)return false;
+  }
+  // Also confirm key v1.5+ endpoints are mounted (catches pre-versioned legacy daemons)
+  const [catOk,schedOk]=await Promise.all([
+   reachable(studioOrigin+'/api/studio/channels/catalog'),
+   reachable(studioOrigin+'/api/scheduler/status'),
+  ]);
+  if(!catOk||!schedOk)return false;
+ }
+ return true;
+}
+async function stopStaleStudioBackend(){
+ if(port!==4320)return;
+ const rt=readRuntimeMeta();
+ const pid=Number(rt?.pid||0);
+ if(Number.isInteger(pid)&&pid>0&&pid!==process.pid){
+  try{process.kill(pid);}catch{}
+  for(let i=0;i<15;i++){
+   await new Promise(r=>setTimeout(r,200));
+   if(!(await reachable(studioOrigin+'/api/studio/runtime')))return;
+  }
+ }
+}
 async function ensureServices(){
  const studioURL=studioOrigin+'/api/studio/runtime',apiURL='http://127.0.0.1:18610/healthz';
- const [studio,api]=await Promise.all([reachable(studioURL),reachable(apiURL)]);
+ const [studioAlive,studioFresh,api]=await Promise.all([reachable(studioURL),isStudioBackendFresh(),reachable(apiURL)]);
  // The gateway reads local credentials itself. Nothing secret is passed on a command line.
  if(!api)background('scripts/muse-gateway.mjs','desktop-gateway.log');
+ let studio=studioFresh;
+ if(studioAlive&&!studioFresh){
+  await stopStaleStudioBackend();
+  studio=false;
+ }
  if(!studio)background('native-server.js','desktop-server.log');
  const [studioReady,apiReady]=await Promise.all([studio||waitFor(studioURL,35),api||waitFor(apiURL,45)]);
  const profileProxy=port===4320?await ensureProfileProxyService():await profileManagerReady(port);
