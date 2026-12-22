@@ -67,15 +67,18 @@ if ($DryRun) {
   exit 0
 }
 
+$currentUser = if ($env:USERDOMAIN) { "$env:USERDOMAIN\$env:USERNAME" } else { $env:USERNAME }
 $action = New-ScheduledTaskAction -Execute $psExe -Argument $actionArg -WorkingDirectory $studioDir
 if ($Profile -eq 'laptop-catchup') {
-  $logonTrigger = New-ScheduledTaskTrigger -AtLogOn
+  $logonTrigger = New-ScheduledTaskTrigger -AtLogOn -User $currentUser
   $logonTrigger.Delay = 'PT30S'
   $dailyTrigger = New-ScheduledTaskTrigger -Daily -At $BackupTime
   $triggers = @($logonTrigger, $dailyTrigger)
 } else {
   $triggers = @(New-ScheduledTaskTrigger -Daily -At $Time)
 }
+
+$principal = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType Interactive -RunLevel Limited
 
 $settings = New-ScheduledTaskSettingsSet `
   -AllowStartIfOnBatteries `
@@ -88,6 +91,7 @@ Register-ScheduledTask `
   -TaskName $taskName `
   -Action $action `
   -Trigger $triggers `
+  -Principal $principal `
   -Settings $settings `
   -Description $desc `
   -Force | Out-Null
