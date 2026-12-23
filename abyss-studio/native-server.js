@@ -42,7 +42,7 @@ import {studioSnapshot,events,backendReport,jobDetail,uploadPackage,exportJobsCS
 import {gatewayStatus} from './lib/muse-gateway.js';
 import {museJobs,proxyMedia} from './lib/muse-api-jobs.js';
 import {apiJSON} from './lib/muse-api-client.js';
-import {addMuseAccount,manageMuseAccount,setVideoRouting} from './lib/muse-accounts.js';
+import {addMuseAccount,manageMuseAccount,setVideoRouting,bulkImportMuseAccounts,bulkSetVideoRouting,autoPauseHighQuotaAccounts,bulkCheckMuseAccounts,bulkRefreshMuseQuotas} from './lib/muse-accounts.js';
 import {getMuseProxyStatus,saveMuseProxy,testMuseProxy} from './lib/muse-proxy.js';
 import {channelBoard} from './lib/channel-board.js';
 import {channelManager} from './lib/channel-manager.js';
@@ -654,7 +654,8 @@ const server=http.createServer(async(req,res)=>{
    const bearerOk=!isLoopbackHost(host)&&verifyBearerToken(req.headers.authorization,fleetToken);
    const pairedCookieOk=!isLoopbackHost(host)&&req.headers['x-abyss-client']==='1'&&verifySessionCookie(req.headers.cookie,fleetToken);
    if(!bearerOk&&!pairedCookieOk&&(req.headers['x-abyss-client']!=='1'||(!isLoopbackHost(host)&&!companion)||(req.headers.origin&&req.headers.origin!=='http://'+host&&!companion)))return json(res,{error:'Yêu cầu không hợp lệ.'},403);
-   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>(route==='/api/studio/muse/drafts'?12*1024*1024:20000))throw Error('Nội dung quá dài.');}
+   const maxBody=route==='/api/studio/muse/drafts'?12*1024*1024:route==='/api/studio/muse/accounts-bulk-import'?2*1024*1024:route.startsWith('/api/studio/muse/accounts-')?65536:20000;
+   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>maxBody)throw Error('Nội dung quá dài.');}
    let input;
    try{input=JSON.parse(raw||'{}');}catch{return json(res,{error:'Nội dung JSON không hợp lệ.'},400);}
    if(route==='/api/studio/control-room/workplan'){const out=saveChannelWorkplan(input);studioBus.emit('monitor.changed',{channel:input.channel,reason:'workplan'});return json(res,out);}
@@ -699,14 +700,19 @@ const server=http.createServer(async(req,res)=>{
    if(route==='/api/studio/channels/restore'){return json(res,channelManager.restoreChannel(input.id||input.channel||input.slug));}
    if(route==='/api/studio/channels/delete'){return json(res,channelManager.deleteChannelFromApp(input.id||input.channel||input.slug,input));}
    if(route==='/api/studio/channels/sync-youtube'){return json(res,await channelManager.syncYoutubeNames({channel:input.channel||null,liveApi:input.liveApi!==false}));}
-   if(route==='/api/studio/muse/accounts')return json(res,await addMuseAccount(input),201);
-   if(/^\/api\/studio\/muse\/account-(session|rename|delete|check)$/.test(route))return json(res,await manageMuseAccount(route.split('/').at(-1),input));
-   if(route==='/api/studio/muse/video-routing')return json(res,await setVideoRouting(input));
+   if(route==='/api/studio/muse/accounts'){const out=await addMuseAccount(input);studioBus.emit('muse.changed',{reason:'account-add'});return json(res,out,201);}
+   if(route==='/api/studio/muse/accounts-bulk-import'){const out=await bulkImportMuseAccounts(input);studioBus.emit('muse.changed',{reason:'bulk-import',added:out.added.length});return json(res,out,201);}
+   if(route==='/api/studio/muse/accounts-bulk-routing'){const out=await bulkSetVideoRouting(input);studioBus.emit('muse.changed',{reason:'bulk-routing',updated:out.updated.length});return json(res,out);}
+   if(route==='/api/studio/muse/accounts-auto-pause'){const out=await autoPauseHighQuotaAccounts(input);studioBus.emit('muse.changed',{reason:'auto-pause',paused:out.paused.length});return json(res,out);}
+   if(route==='/api/studio/muse/accounts-bulk-check'){const out=await bulkCheckMuseAccounts(input);studioBus.emit('muse.changed',{reason:'bulk-check',checked:out.checked});return json(res,out);}
+   if(route==='/api/studio/muse/accounts-bulk-quota'){const out=await bulkRefreshMuseQuotas(input);studioBus.emit('muse.changed',{reason:'bulk-quota',refreshed:out.refreshed});return json(res,out);}
+   if(/^\/api\/studio\/muse\/account-(session|rename|delete|check)$/.test(route)){const out=await manageMuseAccount(route.split('/').at(-1),input);studioBus.emit('muse.changed',{reason:route.split('/').at(-1)});return json(res,out);}
+   if(route==='/api/studio/muse/video-routing'){const out=await setVideoRouting(input);studioBus.emit('muse.changed',{reason:'video-routing'});return json(res,out);}
    if(route==='/api/studio/muse/proxy'){
     const action=String(input.action||'save');
     if(action==='test')return json(res,await testMuseProxy(input.proxy||''));
-    if(action==='clear')return json(res,await saveMuseProxy('',{restart:input.restart!==false}));
-    if(action==='save')return json(res,await saveMuseProxy(input.proxy||'',{restart:input.restart!==false}));
+    if(action==='clear'){const out=await saveMuseProxy('',{restart:input.restart!==false});studioBus.emit('muse.changed',{reason:'proxy-clear'});return json(res,out);}
+    if(action==='save'){const out=await saveMuseProxy(input.proxy||'',{restart:input.restart!==false});studioBus.emit('muse.changed',{reason:'proxy-save'});return json(res,out);}
     return json(res,{error:'Thao tác proxy Muse không hợp lệ.'},400);
    }
    if(route==='/api/studio/muse/drafts')return json(res,museJobs.draft(input),201);
@@ -788,7 +794,7 @@ const server=http.createServer(async(req,res)=>{
   if(route==='/api/studio/runtime')return json(res,await runtimeSnapshot());
   if(route==='/api/studio/backends')return json(res,backendReport());
   if(route==='/api/studio/gateway')return json(res,await gatewayStatus());
-  if(route==='/api/studio/muse/account-session'||route==='/api/studio/muse/account-management')return json(res,{available:true});
+  if(route==='/api/studio/muse/account-session'||route==='/api/studio/muse/account-management')return json(res,{available:true,version:2,bulk:true});
   if(route==='/api/studio/muse/proxy')return json(res,getMuseProxyStatus());
   if(route==='/api/studio/muse')return json(res,await museJobs.snapshot());
   if(/^\/api\/studio\/muse\/receipts\/[0-9a-f-]{36}$/.test(route))return json(res,museJobs.receipt(route.split('/').at(-1)));

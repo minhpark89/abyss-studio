@@ -32,7 +32,7 @@ async function upload(ep){
 export function updateStudio(snapshot,ep){
  data=snapshot;episodes();
  $('#current-episode').textContent=ep.id;
- const counter=$('#panel-overview .page-heading .eyebrow span');if(counter)counter.textContent=ep.id.slice(1)+' / '+data.episodes.length;
+ const counter=$('#panel-overview .page-heading .eyebrow span');if(counter)counter.textContent=(ep?.id?ep.id.slice(1):'0')+' / '+(data.episodes?.length||0);
  const published=isPublished(ep),accepted=/^accepted/.test(ep.build?.owner_acceptance||'');
  const attention=data.attempts.filter(j=>j.category==='attention');
  $('#focus-strip').innerHTML=`<span class="focus-primary"><i class="local-dot"></i>${esc(ep.id)} · ${statusLabel(ep)}</span><button class="link-button" id="show-attention">${attention.length} cảnh cần đối chiếu <span>↗</span></button><a href="#episodes">Kế hoạch các tập <span>→</span></a>`;

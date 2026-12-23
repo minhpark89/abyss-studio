@@ -1,5 +1,6 @@
 /* Optional, isolated direct-protocol backend. Credentials never leave this module. */
 import {accountView} from './muse-accounts.js';
+import {getMuseProxyStatus} from './muse-proxy.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -91,11 +92,19 @@ export async function gatewayStatus(){
   const proof=preflight();
   let runtimeMeta=null;try{runtimeMeta=JSON.parse(fs.readFileSync(path.join(data,'muse-api-vip/runtime.json'),'utf8'));}catch{}
   let vpnMeta=null;try{vpnMeta=JSON.parse(fs.readFileSync(path.join(data,'muse-vpn/runtime.json'),'utf8'));}catch{}
+  const proxy=getMuseProxyStatus();
   return{running:true,url:base,health,latency_ms:performance.now()-start,models:(models.data||[]).map(m=>m.id),account_count:accounts.length,accounts,
    backend:runtimeMeta?.backend||'abyss-direct-api',
    vpn:vpnMeta?.active?{active:true,http_proxy:vpnMeta.http_proxy,country_code:vpnMeta.country_code,city:vpnMeta.city,exit_ip:vpnMeta.exit_ip,conf_file:vpnMeta.conf_file}:null,
+   proxy,
    stats:overview.task_stats||overview.stats,ready_for_generation:accounts.some(a=>a.video_ready),
    live_generation_verified:!!proof?.verified,preflight:proof,active_for_production:true,checked_at:new Date().toISOString()};
- }catch(error){session='';return{running:false,url:base,error:error.message,checked_at:new Date().toISOString(),active_for_production:true};}
+ }catch(error){
+  session='';
+  let vpnMeta=null;try{vpnMeta=JSON.parse(fs.readFileSync(path.join(data,'muse-vpn/runtime.json'),'utf8'));}catch{}
+  return{running:false,url:base,error:error.message,checked_at:new Date().toISOString(),active_for_production:true,
+   vpn:vpnMeta?.active?{active:true,http_proxy:vpnMeta.http_proxy,country_code:vpnMeta.country_code,city:vpnMeta.city,exit_ip:vpnMeta.exit_ip,conf_file:vpnMeta.conf_file}:null,
+   proxy:getMuseProxyStatus()};
+ }
 }
 export async function gatewayLoginCookie(){return (await adminSession())+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600';}
