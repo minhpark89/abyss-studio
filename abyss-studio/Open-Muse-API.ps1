@@ -1,8 +1,27 @@
 ﻿param([switch]$Accounts)
 $ErrorActionPreference='Stop'
-$updater = Join-Path (Split-Path -Parent $PSScriptRoot) 'update_app.py'
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$rtBase = Join-Path $repoRoot 'runtime'
+foreach ($sub in @('git\cmd','node','python')) {
+    $cand = Join-Path $rtBase $sub
+    if ((Test-Path -LiteralPath $cand) -and ($env:PATH -notlike "*$cand*")) {
+        $env:PATH = "$cand;$env:PATH"
+    }
+}
+$portableLocal = Join-Path $rtBase 'LocalAppData'
+if (Test-Path -LiteralPath $portableLocal) {
+    $env:LOCALAPPDATA = $portableLocal
+    if (-not $env:ABYSS_ROLE) { $env:ABYSS_ROLE = 'hybrid' }
+    if (-not $env:ABYSS_BIND_HOST) { $env:ABYSS_BIND_HOST = '0.0.0.0' }
+}
+$nodeEnv = Join-Path $PSScriptRoot 'data\node-env.ps1'
+if (Test-Path -LiteralPath $nodeEnv) { . $nodeEnv }
+
+$pythonCmd = Get-Command python -ErrorAction SilentlyContinue
+$pythonExe = if ($pythonCmd) { $pythonCmd.Source } else { 'python' }
+$updater = Join-Path $repoRoot 'update_app.py'
 if (Test-Path (Join-Path $PSScriptRoot 'data/pending-app-update')) {
-    & python -X utf8 $updater --on-start
+    & $pythonExe -X utf8 $updater --on-start
     if ($LASTEXITCODE -ne 0) { throw 'Abyss update failed.' }
 }
 $electronPath=Join-Path $PSScriptRoot 'node_modules\electron\dist\electron.exe'
