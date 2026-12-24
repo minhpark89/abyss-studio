@@ -1,6 +1,8 @@
 """Bounded Stop verification gate for channel-scoped Codex CLI sessions."""
+import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -10,6 +12,63 @@ from common import audit_log, block, detect_channel, find_code_root, find_data_r
 
 
 MAX_STOP_BLOCKS = 3
+MOJIBAKE_RE = re.compile(r"(?:Ã[\x80-\xbf]|á»|áº|Ä‘|Æ°|Æ¡|Â·|â€”|â€“|â€œ|â€|â€˜|â€™|\ufffd)")
+
+
+def _verify_pip_and_plunk_shorts(data_root: Path) -> list[str]:
+    """Verify posting UTF-8 integrity and recent Shorts delivery/QA/YPP backup consistency."""
+    issues: list[str] = []
+    posting_file = data_root / "production/visual-lab/posting/pip-and-plunk.json"
+    if posting_file.is_file():
+        text = posting_file.read_text(encoding="utf-8-sig", errors="replace")
+        m = MOJIBAKE_RE.search(text)
+        if m:
+            snippet = text[max(0, m.start() - 10) : min(len(text), m.end() + 18)].replace("\n", " ")
+            issues.append(f"posting/pip-and-plunk.json chứa mojibake ({snippet!r})")
+
+    cp_file = data_root / "production/channels/pip-and-plunk/checkpoint.json"
+    if not cp_file.is_file():
+        return issues
+    try:
+        cp = json.loads(cp_file.read_text(encoding="utf-8-sig"))
+    except Exception as exc:
+        return [f"checkpoint.json lỗi đọc: {exc}"]
+
+    recent = (cp.get("shorts_review") or [])[-3:]
+    for entry in recent:
+        ep = str(entry.get("episode") or "")
+        sha_want = str(entry.get("sha256") or "")
+        vid_rel = str(entry.get("video") or "")
+        man_rel = str(entry.get("manifest") or "")
+        if not ep or not vid_rel:
+            continue
+        vid_path = (data_root / vid_rel).resolve()
+        if not vid_path.is_file():
+            continue  # Archived/retired older short
+        ep_root = vid_path.parents[1] if vid_path.parent.name == "delivery" else None
+        if ep_root is None:
+            continue
+        if man_rel:
+            man_path = (data_root / man_rel).resolve()
+            if not man_path.is_file():
+                issues.append(f"{ep}: thiếu {man_rel}")
+            else:
+                man = json.loads(man_path.read_text(encoding="utf-8-sig"))
+                if not man.get("source_project"):
+                    issues.append(f"{ep}: manifest.json thiếu source_project (.blend YPP proof bị bỏ qua)")
+        qa_master = ep_root / "qa/master.json"
+        if qa_master.is_file() and sha_want:
+            qm = json.loads(qa_master.read_text(encoding="utf-8-sig"))
+            if qm.get("sha256") != sha_want:
+                issues.append(f"{ep}: qa/master.json SHA lệch MP4 giao (dữ liệu QA cũ chưa đồng bộ)")
+        backup_man = ep_root / "backup_projects/manifest.json"
+        if backup_man.is_file() and sha_want:
+            bm = json.loads(backup_man.read_text(encoding="utf-8-sig"))
+            if bm.get("master_sha256") != sha_want:
+                issues.append(f"{ep}: backup_projects (.blend/sources.zip) lệch SHA MP4 giao (vi phạm hồ sơ YPP)")
+        elif not (ep_root / f"backup_projects/{ep}.blend").is_file():
+            issues.append(f"{ep}: thiếu hồ sơ YPP backup_projects/{ep}.blend")
+    return issues
 
 
 def load_retry_count(state_file, session_key):
@@ -117,6 +176,18 @@ def main():
                 raise
             except Exception:
                 pass
+
+    # Pip & Plunk Shorts integrity gate (UTF-8 posting, QA sync, YPP .blend/ZIP match)
+    if channel == "pip-and-plunk":
+        short_issues = _verify_pip_and_plunk_shorts(data_root)
+        if short_issues:
+            save_retry_count(state_file, session_key, retries + 1)
+            block(
+                f"Kiểm toàn vẹn Shorts/YPP cho '{channel}' chưa đạt (lần {retries + 1}/{MAX_STOP_BLOCKS}): "
+                + "; ".join(short_issues[:4]),
+                event="Stop",
+                data_root=data_root,
+            )
 
     # Reset retry counter on clean pass
     if retries > 0:

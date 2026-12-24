@@ -73,6 +73,7 @@ RELEASE_SCRIPTS = [
     "sync-release-tree.py",
     "universal-handoff.py",
     "update_app.py",
+    "Upgrade-Node.ps1",
     "vidiq_mcp.py",
     "voice_director.py",
     "voice_engine.py",
@@ -117,6 +118,9 @@ def collect_pairs():
     updater_src = LIVE_STUDIO / "scripts/update_app.py"
     if updater_src.is_file():
         pairs.append((updater_src, GH_ROOT / "update_app.py", "../update_app.py"))
+    upgrade_ps_src = LIVE_STUDIO / "scripts/Upgrade-Node.ps1"
+    if upgrade_ps_src.is_file():
+        pairs.append((upgrade_ps_src, GH_ROOT / "Upgrade-Node.ps1", "../Upgrade-Node.ps1"))
     # Sync per-channel WORKFLOW.md and AGENTS.md templates ONLY into seeds/channels/<slug>/
     # (Never modify tracked abyss-studio/production/channels/ in release commits, so v1.1.0 Update.cmd passes its private-data guard.)
     for slug in ("abyss-fieldnotes", "weather-casebook", "pip-and-plunk", "robolox", "second-bell", "drama-action"):

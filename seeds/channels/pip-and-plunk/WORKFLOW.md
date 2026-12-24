@@ -35,11 +35,12 @@ Chạy kiểm mượt 60fps, khung hình đứng/đen, đồng bộ âm thanh va
 
 ## Permanent Shorts QA policy
 
-All Shorts built by `engine-shorts/build_short.py` now pass four hard gates. The schema and engine enforce the values, so a spec cannot weaken or disable them.
+All Shorts built by `engine-shorts/build_short.py` now pass five hard gates. The schema and engine enforce the values without hardcoding episode IDs inside `engine-shorts/`.
 
 - Full-bleed Corner Guard checks four encoded 8x8 px corners and fails below luma 14 for floor-seal, rainbow-grid, territory-war, or any spec requiring full bleed.
-- Zero-Intersection and Flush-Fit Guard requires substantive `geometry_checks` from `assert.py`, zero AABB overlap, and final flush error at or below 0.002 scene units for floor-seal, rainbow-grid, territory-war, and ceramic-morph.
+- Zero-Intersection and Flush-Fit Guard requires substantive track-measured `geometry_checks` from `assert.py` (via `assert_dynamic_no_overlap` and `assert_tracked_flush_seal`, never hardcoded literal arrays), zero AABB overlap across animated frames, and final flush error at or below 0.002 scene units for floor-seal, rainbow-grid, territory-war, and ceramic-morph.
 - Audio Density and Second-Half Escalation Guard requires 2.8 onsets per second for 12-24s Shorts, no event gap above 1.4s, and second-half density at least 1.20x first-half density.
-- Spec and Assert Depth Guard requires `hooks.twist_s` at 45-65% of duration and `related_video_id: "PP19"`.
+- Loop Continuity & Hygiene Guard rejects UTF-8 BOM in spec files, rejects English singular/plural counter typos (`1 RINGS`), and blocks tail hard-snaps (`frame N-2 -> N-1` `tail_jump_mae`) used to mask broken loop seams.
+- Spec, Twist & YPP Proof Guard requires `hooks.twist_s` at 45-65% of duration, a valid `related_video_id` pointing to the channel's latest long-form episode (currently `PP19`), and full delivery output under `production/episodes/<ID>/` including matching `.blend` and `-sources.zip` (never `--skip-blend --skip-archive` on delivery builds).
 
-The niche evolution is locked as Audio-First Physics Melody, 0.000mm Anti-AI-Slop Precision, Micro-Stakes Hook 0.5s, and the 55% Mid-Short Rule-Flip Twist. Every Short uses the Shorts -> Long-Form funnel through Related Video to PP19.
+The niche evolution is locked as Audio-First Physics Melody, 0.000mm Anti-AI-Slop Precision, Micro-Stakes Hook 0.5s, and the 55% Mid-Short Rule-Flip Twist. Every Short uses the Shorts -> Long-Form funnel through Related Video to the latest long-form episode.

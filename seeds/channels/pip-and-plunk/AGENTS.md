@@ -24,5 +24,11 @@ Loạt hoạt hình mô phỏng vật lý 2D/3D mã `PP` (phim dài 4K60) & `PPS
 
 ## Kiểm chứng, An toàn & Bàn giao
 - Mọi capture và kiểm phát chỉ dùng `withChannelPage('pip-and-plunk', 'app', ...)` — cấm mở Chrome cá nhân hay chạm `Profile 30/33/35`.
-- Kiểm trực tiếp khung hình MP4, độ lớn âm lượng (LUFS/True-Peak), đồng bộ va chạm, phát thử Chromium `0` khung rớt và đủ gói đăng `en-US` cục bộ trước khi bàn giao.
+- **Dựng thẳng vào đích & cấm bỏ qua hồ sơ YPP:** Mọi bản Short bàn giao phải chạy `build_short.py --out production/episodes/<ID> --stage all` (tuyệt đối **không** dùng `--skip-blend --skip-archive` cho bản giao, không build ở thư mục phụ rồi chỉ copy lẻ `delivery/` khiến `qa/` và `backup_projects/` lệch SHA).
+- **Cấm lách cổng QA & lỗi hệ tọa độ:**
+  - Mọi tệp spec (`short.json`, `state.js`, `scene.js`, `assert.py`) phải là **UTF-8 không BOM**; bộ đếm tiếng Anh phải đúng số ít/số nhiều (`1 RING`, cấm `1 RINGS`).
+  - Trong `engine-shorts/web/world.js` (hệ **Z-up**), `torus()` mặc định nằm **ngang trong mặt phẳng XY** — không xoay `rotation.x`/`rotation.y = Math.PI/2` trừ khi chủ đích dựng vòng đứng.
+  - Cấm ép `frame === frames - 1 ? 0 : frame` để gian lận `loop_seam_mae` (`delivery.py` chặn bước nhảy đuôi `tail_jump_mae`), cấm dùng mảng hằng trong `assert_flush_seal([...]*N)` hay hardcode `geometry_checks` (bắt buộc đo từ `tracks` bằng `assert_dynamic_no_overlap` và `assert_tracked_flush_seal`).
+  - Cấm hardcode mã tập dài cụ thể (như `PP19`) bên trong mã lõi `engine-shorts/`.
+- Kiểm trực tiếp khung hình MP4 (bìa, khung cao điểm twist, khung chuyển động giao nhau, khung khép vòng), nghe thử `foley.wav`, độ lớn âm lượng (LUFS/True-Peak), đồng bộ va chạm, phát thử Chromium `0` khung rớt và đủ gói đăng `en-US` cục bộ trước khi bàn giao.
 - Trước khi dừng phiên: `python -X utf8 abyss-studio/scripts/channel-checkpoint.py save pip-and-plunk` và `python -X utf8 abyss-studio/scripts/channel-checkpoint.py check pip-and-plunk`.

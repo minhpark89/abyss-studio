@@ -1,6 +1,6 @@
 @echo off
 setlocal
-python -X utf8 "%~dp0update_app.py"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Upgrade-Node.ps1" %*
 set "result=%errorlevel%"
 pause
 exit /b %result%
