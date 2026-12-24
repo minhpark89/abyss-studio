@@ -6,9 +6,10 @@ import {parseProxy,sanitizeProxyText} from './chrome-proxy.js';
 
 const DEFAULT_TIMEOUT_MS=8000;
 const MAX_BODY_BYTES=64*1024;
+// All default endpoints use HTTPS so an HTTP-only proxy that fails HTTPS CONNECT
+// (and would show "No internet" on YouTube/Google) can never falsely pass as OK.
 const DEFAULT_ENDPOINTS=[
   'https://ipwho.is/',
-  'http://ip-api.com/json/?fields=status,message,country,countryCode,city,isp,org,query',
   'https://ipinfo.io/json',
   'https://api.ipify.org?format=json',
 ];

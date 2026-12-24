@@ -24,6 +24,43 @@ const opening=new Set(),bridges=new Map();
 const colors=new Set(['teal','blue','violet','amber','rose']);
 const CODEX_MODES=new Set(['off','draft_only']);
 
+function attachBridgeLifecycle(bridgeKey,owned,child,folder){
+  const prev=bridges.get(bridgeKey);
+  if(prev && prev!==owned){
+    if(prev._watchTimer)clearInterval(prev._watchTimer);
+    prev.close().catch(()=>{});
+  }
+  bridges.set(bridgeKey,owned);
+  const normFolder=folder?normalizeDirPath(folder):'';
+  const cleanupIfClosed=async()=>{
+    if(bridges.get(bridgeKey)!==owned)return true;
+    if(normFolder){
+      try{
+        const snap=await getChromeProcessSnapshot({fresh:true});
+        if(snap.dedicatedByDir.has(normFolder))return false;
+      }catch{
+        return false;
+      }
+    }
+    if(owned._watchTimer){clearInterval(owned._watchTimer);owned._watchTimer=null;}
+    if(bridges.get(bridgeKey)===owned)bridges.delete(bridgeKey);
+    await owned.close().catch(()=>{});
+    return true;
+  };
+  child.once('exit',()=>{
+    // Windows Chrome often exits its launcher PID while handing off to a new browser PID.
+    // Verify the dedicated user-data-dir truly has 0 live processes before closing the bridge.
+    const delayTimer=setTimeout(async()=>{
+      const closed=await cleanupIfClosed();
+      if(!closed && bridges.get(bridgeKey)===owned && !owned._watchTimer){
+        owned._watchTimer=setInterval(()=>{cleanupIfClosed().catch(()=>{});},15000);
+        owned._watchTimer.unref?.();
+      }
+    },2000);
+    delayTimer.unref?.();
+  });
+}
+
 export const RESERVED_DIRS=RESERVED_DEDICATED_DIRS;
 
 const conflict=()=>Object.assign(Error('Cấu hình Chrome hoặc proxy vừa thay đổi. Tải lại để xem bản mới.'),{status:409});
@@ -1196,11 +1233,8 @@ export async function openChrome(input,port){
         const child=spawn(exe,args,{env:spawnEnv,detached:true,stdio:'ignore',windowsHide:false});
         child.once('error',reject);child.once('spawn',()=>{
           if(created){
-            const owned=created;bridges.set(pid,owned);created=null;
-            child.once('exit',()=>{
-              if(bridges.get(pid)===owned)bridges.delete(pid);
-              owned.close().catch(()=>{});
-            });
+            const owned=created;created=null;
+            attachBridgeLifecycle(pid,owned,child,folder);
           }
           child.unref();resolve();
         });
@@ -1261,11 +1295,8 @@ export async function openChrome(input,port){
       const child=spawn(exe,args,{env:spawnEnv,detached:true,stdio:'ignore',windowsHide:false});
       child.once('error',reject);child.once('spawn',()=>{
         if(created){
-          const owned=created;bridges.set(resolvedProfileId,owned);created=null;
-          child.once('exit',()=>{
-            if(bridges.get(resolvedProfileId)===owned)bridges.delete(resolvedProfileId);
-            owned.close().catch(()=>{});
-          });
+          const owned=created;created=null;
+          attachBridgeLifecycle(resolvedProfileId,owned,child,folder);
         }
         child.unref();resolve();
       });
@@ -1291,6 +1322,7 @@ export async function closeChromeProfile(input={},options={}){
   for(const key of new Set([profileId,item.channelId].filter(Boolean))){
     const bridge=bridges.get(key);
     if(bridge){
+      if(bridge._watchTimer){clearInterval(bridge._watchTimer);bridge._watchTimer=null;}
       bridges.delete(key);
       await bridge.close().catch(()=>{});
       closedBridge=true;
@@ -1370,6 +1402,7 @@ export function channelBridgeStats(){
 export async function closeAllChannelBridges(){
   const pending=[];
   for(const [id,bridge] of [...bridges.entries()]){
+    if(bridge._watchTimer){clearInterval(bridge._watchTimer);bridge._watchTimer=null;}
     bridges.delete(id);
     pending.push(bridge.close().catch(()=>{}));
   }

@@ -1,7 +1,20 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const secretScript=fileURLToPath(new URL('../scripts/chrome-proxy-secret.py',import.meta.url));
+function resolvePythonBin(){
+  const root=path.resolve(path.dirname(secretScript),'..');
+  for(const cand of [
+    process.env.ABYSS_PYTHON,
+    path.resolve(root,'../runtime/python/python.exe'),
+    path.resolve(root,'runtime/python/python.exe'),
+  ]){
+    if(cand && fs.existsSync(cand))return cand;
+  }
+  return 'python';
+}
 const formatError=()=>Error('Nhập http/https/socks5://[tài_khoản:mật_khẩu@]máy:cổng hoặc dán nhanh máy:cổng[:tài_khoản:mật_khẩu]. Với ký tự đặc biệt trong URL, dùng mã URL như %40 cho @.');
 
 function isValidHost(host){
@@ -108,7 +121,7 @@ export function sanitizeProxyText(text,secrets=[]){
 }
 
 export function proxySecret(operation,input){
-  const result=spawnSync('python',['-X','utf8',secretScript,operation],{
+  const result=spawnSync(resolvePythonBin(),['-X','utf8',secretScript,operation],{
     input,windowsHide:true,timeout:8000,stdio:['pipe','pipe','ignore']
   });
   if(result.status!==0 || !result.stdout?.length)throw Error('Windows chưa đọc hoặc lưu được mật khẩu proxy cho tài khoản này.');
