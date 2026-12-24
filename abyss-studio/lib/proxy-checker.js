@@ -224,13 +224,14 @@ function httpGetOverSocket(socket,targetUrl,deadline){
       else resolve(value);
     };
     const timer=setTimeout(()=>finish(Object.assign(Error('Hết thời gian chờ phản hồi từ máy chủ kiểm tra IP.'),{code:'ETIMEDOUT'})),remaining);
+    const singleAgent=new http.Agent({keepAlive:false});
+    singleAgent.createConnection=()=>socket;
     const req=http.request({
       host:targetUrl.hostname,
       port:Number(targetUrl.port || (targetUrl.protocol==='https:'?443:80)),
       path:targetUrl.pathname+targetUrl.search,
       method:'GET',
-      agent:false,
-      createConnection:()=>socket,
+      agent:singleAgent,
       headers:{
         Host:targetUrl.host,
         Accept:'application/json',

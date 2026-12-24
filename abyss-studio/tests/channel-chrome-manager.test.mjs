@@ -836,3 +836,9 @@ test('Hybrid Portable LOCALAPPDATA fallback discovers real Windows personal Chro
     fs.rmSync(hybridRoot,{recursive:true,force:true});
   }
 });
+
+test('proxy-checker sends HTTPS GET over the TLS-upgraded CONNECT tunnel (never bypasses via agent:false)',()=>{
+  const src=fs.readFileSync(path.join(studioRoot,'lib','proxy-checker.js'),'utf8');
+  assert.equal(/agent\s*:\s*false\s*,\s*createConnection/.test(src),false,'Must NOT combine agent:false with createConnection in httpGetOverSocket (causes Node to send plain HTTP to port 443 -> HTTP 400)');
+  assert.match(src,/singleAgent\.createConnection\s*=\s*\(\)\s*=>\s*socket/);
+});

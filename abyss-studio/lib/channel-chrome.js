@@ -1210,7 +1210,7 @@ export async function openChrome(input,port){
           persistLastProxyCheck(item,pre);
           if(!pre.ok){
             throw Object.assign(
-              Error(`Proxy ${item.proxy} không thông đường hầm HTTPS (${pre.error || 'không phản hồi'}). Hãy đổi sang cổng SOCKS5 hoặc proxy hỗ trợ HTTPS khác trước khi mở Chrome để tránh lỗi No internet.`),
+              Error(`Proxy ${item.proxy} chưa kết nối được HTTPS (${pre.error || 'không phản hồi'}). Kiểm tra lại địa chỉ/cổng/mật khẩu proxy hoặc bấm Kiểm tra IP trước khi mở Chrome.`),
               {status:502},
             );
           }
