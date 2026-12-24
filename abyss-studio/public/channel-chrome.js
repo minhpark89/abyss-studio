@@ -1564,12 +1564,14 @@ export function chromeManager(root) {
         : { channel: p.channelId || activeChannel?.id, revision: rawReply?.settings?.revision, target };
       const res = await launchChannelChrome(payload);
       if (target === 'google') connect.refresh();
+      const pv = res.proxyVerified;
+      const proxySuffix = pv?.ip ? ` · Proxy HTTPS OK (${pv.ip}${pv.countryCode ? ' · ' + pv.countryCode : ''}${pv.latencyMs ? ' · ' + pv.latencyMs + 'ms' : ''})` : '';
       setMessage(
         res.waitingForProxy
           ? `Đã mở ${p.name}. Làm theo hướng dẫn trong cửa sổ Chrome — YouTube Studio sẽ tự mở khi tiện ích xác nhận proxy.`
-          : `Đã mở ${TARGET_LABELS[target] || 'YouTube Studio'} trong hồ sơ "${p.name}".`,
+          : `Đã mở ${TARGET_LABELS[target] || 'YouTube Studio'} trong hồ sơ "${p.name}"${proxySuffix}.`,
         'ok',
-        6000
+        6500
       );
       setTimeout(() => pollLive(true), 900);
       setTimeout(() => pollLive(true), 2600);

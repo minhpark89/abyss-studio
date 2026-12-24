@@ -24,41 +24,45 @@ const opening=new Set(),bridges=new Map();
 const colors=new Set(['teal','blue','violet','amber','rose']);
 const CODEX_MODES=new Set(['off','draft_only']);
 
-function attachBridgeLifecycle(bridgeKey,owned,child,folder){
+function stopBridge(bridgeKey,bridge){
+  if(!bridge)return Promise.resolve();
+  if(bridge._watchTimer){clearInterval(bridge._watchTimer);bridge._watchTimer=null;}
+  if(bridges.get(bridgeKey)===bridge)bridges.delete(bridgeKey);
+  return bridge.close().catch(()=>{});
+}
+
+function attachBridgeLifecycle(bridgeKey,owned,folder){
   const prev=bridges.get(bridgeKey);
-  if(prev && prev!==owned){
-    if(prev._watchTimer)clearInterval(prev._watchTimer);
-    prev.close().catch(()=>{});
-  }
+  if(prev && prev!==owned)stopBridge(bridgeKey,prev);
+  owned._openedAt=Date.now();
+  owned._absentStreak=0;
+  owned._folder=folder?normalizeDirPath(folder):(owned._folder || '');
   bridges.set(bridgeKey,owned);
-  const normFolder=folder?normalizeDirPath(folder):'';
-  const cleanupIfClosed=async()=>{
-    if(bridges.get(bridgeKey)!==owned)return true;
-    if(normFolder){
-      try{
-        const snap=await getChromeProcessSnapshot({fresh:true});
-        if(snap.dedicatedByDir.has(normFolder))return false;
-      }catch{
-        return false;
-      }
+  if(owned._watchTimer)return;
+  // Windows Chrome launched from an elevated shell immediately exits its launcher PID
+  // while spawning a non-elevated browser (--do-not-de-elevate). Never close the local
+  // auth-proxy bridge on launcher exit; only reap it after a 60s grace window AND
+  // 3 consecutive 20s polls confirming 0 live processes remain for this user-data-dir.
+  owned._watchTimer=setInterval(async()=>{
+    if(bridges.get(bridgeKey)!==owned){
+      if(owned._watchTimer){clearInterval(owned._watchTimer);owned._watchTimer=null;}
+      return;
     }
-    if(owned._watchTimer){clearInterval(owned._watchTimer);owned._watchTimer=null;}
-    if(bridges.get(bridgeKey)===owned)bridges.delete(bridgeKey);
-    await owned.close().catch(()=>{});
-    return true;
-  };
-  child.once('exit',()=>{
-    // Windows Chrome often exits its launcher PID while handing off to a new browser PID.
-    // Verify the dedicated user-data-dir truly has 0 live processes before closing the bridge.
-    const delayTimer=setTimeout(async()=>{
-      const closed=await cleanupIfClosed();
-      if(!closed && bridges.get(bridgeKey)===owned && !owned._watchTimer){
-        owned._watchTimer=setInterval(()=>{cleanupIfClosed().catch(()=>{});},15000);
-        owned._watchTimer.unref?.();
+    if(Date.now()-(owned._openedAt || 0)<60_000)return;
+    if(!owned._folder)return;
+    try{
+      const snap=await getChromeProcessSnapshot({fresh:true});
+      if(snap.dedicatedByDir.has(owned._folder)){
+        owned._absentStreak=0;
+        return;
       }
-    },2000);
-    delayTimer.unref?.();
-  });
+      owned._absentStreak=(owned._absentStreak || 0)+1;
+      if(owned._absentStreak>=3){
+        await stopBridge(bridgeKey,owned);
+      }
+    }catch{}
+  },20_000);
+  owned._watchTimer.unref?.();
 }
 
 export const RESERVED_DIRS=RESERVED_DEDICATED_DIRS;
@@ -1192,15 +1196,39 @@ export async function openChrome(input,port){
     try{
       const exe=chromeExecutable();
       let effective=item.proxy;
+      let proxyVerified=null;
+      const rawDedicatedProxy=item.kind==='dedicated' && (item.proxy || item.hasProxyAuth)
+        ?(item.hasProxyAuth?readProfileSecretRaw(pid,'dedicated'):(item.proxy || ''))
+        :'';
+      if(item.kind==='dedicated' && rawDedicatedProxy && input.skipProxyPreflight!==true){
+        const checkedAtMs=item.lastProxyCheck?.checkedAt?Date.parse(item.lastProxyCheck.checkedAt):0;
+        const freshOk=Boolean(item.lastProxyCheck?.ok && checkedAtMs && (Date.now()-checkedAtMs)<90_000);
+        if(freshOk){
+          proxyVerified={ip:item.lastProxyCheck.ip,countryCode:item.lastProxyCheck.countryCode,latencyMs:item.lastProxyCheck.latencyMs};
+        }else{
+          const pre=await checkProxy(rawDedicatedProxy,{timeoutMs:6000});
+          persistLastProxyCheck(item,pre);
+          if(!pre.ok){
+            throw Object.assign(
+              Error(`Proxy ${item.proxy} không thông đường hầm HTTPS (${pre.error || 'không phản hồi'}). Hãy đổi sang cổng SOCKS5 hoặc proxy hỗ trợ HTTPS khác trước khi mở Chrome để tránh lỗi No internet.`),
+              {status:502},
+            );
+          }
+          proxyVerified={ip:pre.ip,countryCode:pre.countryCode,latencyMs:pre.latencyMs};
+        }
+      }
       if(item.kind==='dedicated' && item.hasProxyAuth){
         const ded=dedicatedRecord(pid);
         const rawRec=ded || readJsonSafe(settingsFile(pid,'settings'),{});
         let bridge=bridges.get(pid);
         if(bridge?.key!==rawRec.proxyKey){
-          const upstream=readProfileSecretRaw(pid,'dedicated');
+          const upstream=rawDedicatedProxy || readProfileSecretRaw(pid,'dedicated');
           created=await startChromeProxy(upstream);
           created.key=rawRec.proxyKey;
           bridge=created;
+        }else if(bridge){
+          bridge._openedAt=Date.now();
+          bridge._absentStreak=0;
         }
         effective=bridge.address;
       }
@@ -1234,13 +1262,15 @@ export async function openChrome(input,port){
         child.once('error',reject);child.once('spawn',()=>{
           if(created){
             const owned=created;created=null;
-            attachBridgeLifecycle(pid,owned,child,folder);
+            attachBridgeLifecycle(pid,owned,folder);
+          }else if(bridges.has(pid)){
+            attachBridgeLifecycle(pid,bridges.get(pid),folder);
           }
           child.unref();resolve();
         });
       });
       invalidateChromeProcessCache();
-      return {opened:true,profileId:pid,channel:effectiveChannel?.id || null,target,waitingForProxy};
+      return {opened:true,profileId:pid,channel:effectiveChannel?.id || null,target,waitingForProxy,proxyVerified};
     }finally{opening.delete(pid);if(created)await created.close();}
   }
 
@@ -1296,7 +1326,9 @@ export async function openChrome(input,port){
       child.once('error',reject);child.once('spawn',()=>{
         if(created){
           const owned=created;created=null;
-          attachBridgeLifecycle(resolvedProfileId,owned,child,folder);
+          attachBridgeLifecycle(resolvedProfileId,owned,folder);
+        }else if(bridges.has(resolvedProfileId)){
+          attachBridgeLifecycle(resolvedProfileId,bridges.get(resolvedProfileId),folder);
         }
         child.unref();resolve();
       });
