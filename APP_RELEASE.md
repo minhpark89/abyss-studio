@@ -1,5 +1,7 @@
 # Bàn giao ứng dụng Abyss Studio
 
+Phiên bản 1.5.2 (phát hành ngày 24/12/2026, kế thừa 1.5.1) dùng repo `minhpark89/abyss-studio`, nhánh `main`, tag `v1.5.2`. Bổ sung **Posting Shelf Auto-Sync + Hybrid Private-Draft API** (khóa cứng `private`, 403 chặn tự công khai), **vá lệch `LOCALAPPDATA` Hybrid Portable cho Chrome PC** (hiện đủ profile Chrome PC thật & mở đúng thư mục `User Data` trong khi vẫn giữ Chrome riêng trên ổ `E:` và khóa 403 bảo vệ Chrome cá nhân), và **Bộ cập nhật an toàn Zero-Kill** (bỏ `taskkill /T`, tự hoãn khi Codex/Roblox/Blender/FFmpeg đang chạy, tự nhận runtime portable `runtime/{node,python}`, và tự xóa `update_target` khi gỡ drain hoặc khớp tag). Mã commit đang cài xem bằng `git rev-parse --short HEAD` trong thư mục clone. Menu khay hệ thống hiển thị phiên bản desktop.
+
 Phiên bản 1.2.2 (phát hành ngày 15/12/2026, kế thừa 1.2.1) dùng repo `minhpark89/abyss-studio`, nhánh `main`, tag `v1.2.2`. Bổ sung Kênh #6 **Drama & Action Lab (`drama-action`)** trong `seeds/channels/` + Radar seeds, bảng cấu hình giọng cảm xúc riêng 6 kênh (`config/voice-presets.json`), bản vá giọng sạch (`voice_director.py` & `voice_master.py` tắt tiếng thở giả), và tự mở Firewall chỉ riêng Tailscale (`100.64.0.0/10`) cho cổng `4320` trong `Setup-PC247-Node.ps1` + `Connect-PC247-Fleet.ps1`. Mã commit đang cài xem bằng `git rev-parse --short HEAD` trong thư mục clone. Menu khay hệ thống hiển thị phiên bản desktop.
 
 ## Cài Windows và chọn kênh

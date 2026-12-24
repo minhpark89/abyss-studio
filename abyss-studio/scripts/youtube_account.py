@@ -20,6 +20,7 @@ import win32crypt
 
 CHANNEL = "UC0HHGW2X_MPmuB8CQ_HzV_Q"
 SCOPE = "https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly"
+UPLOAD_SCOPE = SCOPE + " https://www.googleapis.com/auth/youtube.upload"
 STORE = Path(os.environ["LOCALAPPDATA"]) / "AbyssStudio" / "YouTube"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 DATA_URL = "https://www.googleapis.com/youtube/v3/"
@@ -95,7 +96,7 @@ def snippet_metadata(row):
     }
 
 
-def save_profile(channel_id, title, client, refresh, *, handle="", thumbnail="", synced_at=None):
+def save_profile(channel_id, title, client, refresh, *, handle="", thumbnail="", synced_at=None, upload_enabled=False):
     secret = dict(client, refresh_token=refresh)
     protected = win32crypt.CryptProtectData(json.dumps(secret).encode(), "YouTube OAuth", None, None, None, 1)
     stamp = synced_at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -104,6 +105,7 @@ def save_profile(channel_id, title, client, refresh, *, handle="", thumbnail="",
         title=title,
         handle=normalize_handle(handle),
         thumbnail=str(thumbnail or "").strip(),
+        uploadEnabled=bool(upload_enabled),
         syncedAt=stamp,
         credential=base64.b64encode(protected).decode(),
     )
@@ -267,7 +269,7 @@ def access_token(channel_id=CHANNEL):
     return response["access_token"]
 
 
-def authorize(email="", expected=None, manual_input=None, wait_seconds=900):
+def authorize(email="", expected=None, manual_input=None, wait_seconds=900, include_upload=False):
     if expected is not None:
         profile_path(expected)
     if email and (len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)):
@@ -299,6 +301,8 @@ def authorize(email="", expected=None, manual_input=None, wait_seconds=900):
                     else owned_channels(result["access_token"]))
             if not result.get("refresh_token"):
                 raise GoogleError("Chưa có quyền truy cập ngoại tuyến. Cấp quyền lại.")
+            granted_scopes = str(result.get("scope") or "").split()
+            has_upload = bool(include_upload and ("https://www.googleapis.com/auth/youtube.upload" in granted_scopes or not granted_scopes))
             for row in rows:
                 meta = snippet_metadata(row)
                 save_profile(
@@ -308,6 +312,7 @@ def authorize(email="", expected=None, manual_input=None, wait_seconds=900):
                     result["refresh_token"],
                     handle=meta["handle"],
                     thumbnail=meta["thumbnail"],
+                    upload_enabled=has_upload,
                 )
             outcome["channels"] = [row["id"] for row in rows]
             names = ", ".join(row["snippet"]["title"] for row in rows)
@@ -401,7 +406,8 @@ def authorize(email="", expected=None, manual_input=None, wait_seconds=900):
 
     with CallbackServer(("127.0.0.1", 0), Callback) as server:
         redirect = f"http://127.0.0.1:{server.server_port}/"
-        params = dict(client_id=client["client_id"], redirect_uri=redirect, response_type="code", scope=SCOPE,
+        active_scope = UPLOAD_SCOPE if include_upload else SCOPE
+        params = dict(client_id=client["client_id"], redirect_uri=redirect, response_type="code", scope=active_scope,
                       state=state, code_challenge=challenge, code_challenge_method="S256", access_type="offline",
                       prompt="consent select_account")
         if email:
@@ -437,7 +443,8 @@ if __name__ == "__main__":
             request = json.loads((sys.stdin.readline() if manual else sys.stdin.read()) or "{}")
             pipe = os.fdopen(os.dup(sys.stdin.fileno()), "rb", buffering=0) if manual else None
             result["channels"] = authorize(request.get("email", "").strip(), request.get("expected"),
-                                           pipe, request.get("wait_seconds", 300))
+                                           pipe, request.get("wait_seconds", 300),
+                                           include_upload=bool(request.get("include_upload")))
         elif command == "sync-profiles":
             payload = json.loads(sys.stdin.read() or "{}")
             result = sync_profiles(payload.get("channels"))

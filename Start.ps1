@@ -5,13 +5,23 @@ param(
     [string]$HubUrl
 )
 $ErrorActionPreference = 'Stop'
+foreach ($rtBase in @((Join-Path $PSScriptRoot 'runtime'), (Join-Path (Split-Path $PSScriptRoot -Parent) 'runtime'))) {
+    foreach ($sub in @('node','python')) {
+        $cand = Join-Path $rtBase $sub
+        if ((Test-Path -LiteralPath $cand) -and ($env:PATH -notlike "*$cand*")) {
+            $env:PATH = "$cand;$env:PATH"
+        }
+    }
+}
+$pythonCmd = Get-Command python -ErrorAction SilentlyContinue
+$pythonExe = if ($pythonCmd) { $pythonCmd.Source } else { 'python' }
 $studio = Join-Path $PSScriptRoot 'abyss-studio'
 $dataRoot = if ($DataDir) { [IO.Path]::GetFullPath($DataDir) } elseif ($env:ABYSS_DATA_DIR) { [IO.Path]::GetFullPath($env:ABYSS_DATA_DIR) } else { $studio }
 if ($DataDir) { $env:ABYSS_DATA_DIR = $dataRoot }
 if ($Role) { $env:ABYSS_ROLE = $Role }
 if ($HubUrl) { $env:ABYSS_HUB_URL = $HubUrl }
 if ($Headless) {
-    & python -X utf8 (Join-Path $PSScriptRoot 'update_app.py') --on-start --headless
+    & $pythonExe -X utf8 (Join-Path $PSScriptRoot 'update_app.py') --on-start --headless
     if ($LASTEXITCODE -ne 0) { throw 'Update failed' }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'data/channel-board.json'))) {

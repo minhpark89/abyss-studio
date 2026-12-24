@@ -1,6 +1,6 @@
 {
   "name": "abyss-production-studio",
-  "version": "1.5.0",
+  "version": "1.5.2",
   "private": true,
   "type": "module",
   "bin": {

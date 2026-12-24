@@ -286,7 +286,156 @@ async function posting(){
     const img=document.createElement('img');img.src=link.href;img.alt='Thumbnail '+current+' · '+link.download;
     link.prepend(img);return link;
   }));
+  refreshPostingHybridStatus(doc.channel.id, current, pack);
 }
+let postingStatusTimer=null, lastPostingHybrid=null;
+function renderPostingHybridState(status, episode, pack){
+  lastPostingHybrid={status,episode,pack};
+  const badge=$('post-draft-badge'), note=$('post-draft-note'), btnUpload=$('post-upload-draft'), btnGrant=$('post-grant-upload'), linkDraft=$('post-open-draft-link'), prog=$('post-upload-progress');
+  if(!badge || !btnUpload)return;
+  const archived=Boolean(pack?.archivedAt);
+  const receipt=status?.drafts?.[episode] || null;
+  const active=status?.activeUploads?.[episode] || null;
+  const uploading=Boolean(active && !active.done);
+
+  if(uploading){
+    badge.className='badge b-scheduled';
+    badge.textContent='Đang tải Nháp · '+Math.round(active.pct || 0)+'%';
+    note.textContent=active.stage==='thumbnail'?'Đang gắn bìa mặc định…':active.stage==='captions'?'Đang tải phụ đề .srt…':'Đang tải MP4 lên YouTube ở chế độ Riêng tư (private)…';
+    prog.hidden=false;
+    $('post-upload-progress-text').textContent=note.textContent+' ('+Math.round(active.pct||0)+'%)';
+    $('post-upload-progress-fill').style.width=Math.min(100,Math.max(2,active.pct||0))+'%';
+  }else{
+    prog.hidden=true;
+    if(active?.error){
+      badge.className='badge b-private';
+      badge.textContent='Lỗi đẩy Nháp';
+      note.textContent=active.error;
+    }else if(receipt?.videoId){
+      badge.className='badge b-public';
+      badge.textContent='Đã có Nháp Riêng tư · '+receipt.videoId;
+      note.textContent='Đã đẩy Riêng tư'+(receipt.thumbnailSet?' · đã gắn bìa A1':'')+(receipt.captionsUploaded?' · đã gắn phụ đề':'')+'. Vào Studio thả thêm bìa Test & Compare + tick AI rồi hẹn lịch.';
+    }else if(archived){
+      badge.className='badge';
+      badge.textContent='Đã dọn MP4 sau khi đăng';
+      note.textContent='Tệp MP4 đã lưu trữ, giữ lại tư liệu đối chiếu.';
+    }else if(!status?.youtubeChannelId || !status?.authorized){
+      badge.className='badge';
+      badge.textContent='Chưa kết nối OAuth';
+      note.textContent='Dùng đăng tay / Chrome kênh, hoặc kết nối YouTube ở mục Phân tích để bật Đẩy Nháp API.';
+    }else if(!status?.uploadAuthorized){
+      badge.className='badge b-local';
+      badge.textContent='Cần cấp quyền Đẩy Nháp (1 lần)';
+      note.textContent='API chỉ đẩy bản Riêng tư (private), không bao giờ tự công khai. Hoặc dùng Mở Studio (Chrome kênh).';
+    }else{
+      badge.className='badge b-local';
+      badge.textContent='Sẵn sàng Đẩy Nháp API';
+      note.textContent='Đẩy ngầm MP4 + tiêu đề + mô tả + tags + bìa + .srt lên YouTube ở chế độ Riêng tư (private).';
+    }
+  }
+
+  linkDraft.hidden=!receipt?.studioUrl;
+  if(receipt?.studioUrl)linkDraft.href=receipt.studioUrl;
+  const needGrant=Boolean(!archived && status?.youtubeChannelId && status?.authorized && !status?.uploadAuthorized);
+  btnGrant.hidden=!needGrant;
+  btnUpload.hidden=archived || needGrant;
+  btnUpload.disabled=uploading || archived || !status?.authorized;
+  btnUpload.textContent=uploading?'Đang đẩy Nháp…':receipt?.videoId?'Đẩy lại bản Nháp mới (Riêng tư)':'Đẩy Nháp YouTube (API · Riêng tư)';
+  $('post-open-chrome-studio').disabled=false;
+
+  if(uploading && !postingStatusTimer){
+    postingStatusTimer=setTimeout(()=>{
+      postingStatusTimer=null;
+      if(doc?.channel?.id && $('post-episode')?.value===episode)refreshPostingHybridStatus(doc.channel.id, episode, pack);
+    },1800);
+  }
+}
+async function refreshPostingHybridStatus(channelId, episode, pack){
+  if(postingStatusTimer){clearTimeout(postingStatusTimer);postingStatusTimer=null;}
+  try{
+    const r=await fetch('/api/studio/posting/status?channel='+encodeURIComponent(channelId),{cache:'no-store'});
+    if(!r.ok)return;
+    const status=await r.json();
+    if(doc?.channel?.id===channelId && $('post-episode')?.value===episode){
+      renderPostingHybridState(status, episode, pack);
+    }
+  }catch{}
+}
+$('post-auto-sync')?.addEventListener('click',async()=>{
+  const chId=doc?.channel?.id || channel || $('channel')?.value;
+  if(!chId)return;
+  const btn=$('post-auto-sync');
+  btn.disabled=true;btn.textContent='Đang quét tập mới…';
+  $('post-feedback').textContent='Đang đồng bộ danh mục Gói đăng từ production/episodes/…';
+  try{
+    const res=await fetch('/api/studio/posting/sync',{method:'POST',headers:{'Content-Type':'application/json','X-Abyss-Client':'1'},body:JSON.stringify({channel:chId})});
+    const out=await res.json();
+    if(!res.ok)throw Error(out.error || 'Chưa đồng bộ được Gói đăng.');
+    postingVersion='';
+    await load(false);
+    $('post-feedback').textContent=`Đã đồng bộ Gói đăng (${out.total} tập): thêm mới ${out.added.length}${out.added.length?' ('+out.added.join(', ')+')':''}, cập nhật ${out.updated.length}.`;
+  }catch(e){
+    $('post-feedback').textContent=e.message;
+  }finally{
+    btn.disabled=false;btn.textContent='↻ Đồng bộ Gói đăng';
+  }
+});
+$('post-upload-draft')?.addEventListener('click',async()=>{
+  const episode=$('post-episode')?.value;
+  if(!doc?.channel?.id || !episode)return;
+  const btn=$('post-upload-draft');
+  btn.disabled=true;
+  $('post-feedback').textContent='Đang khởi chạy tải Nháp Riêng tư (private) lên YouTube API…';
+  try{
+    const res=await fetch('/api/studio/posting/upload-draft',{method:'POST',headers:{'Content-Type':'application/json','X-Abyss-Client':'1'},body:JSON.stringify({channel:doc.channel.id,episode,privacyStatus:'private'})});
+    const out=await res.json();
+    if(!res.ok)throw Error(out.error || 'Chưa bắt đầu được lượt tải Nháp.');
+    $('post-feedback').textContent='Đang tải MP4 lên YouTube ở chế độ Riêng tư (private). Bạn vẫn có thể tiếp tục làm việc trong App.';
+    await refreshPostingHybridStatus(doc.channel.id, episode, lastPostingHybrid?.pack);
+  }catch(e){
+    $('post-feedback').textContent=e.message;
+    btn.disabled=false;
+  }
+});
+$('post-grant-upload')?.addEventListener('click',async()=>{
+  const ytId=lastPostingHybrid?.status?.youtubeChannelId || doc?.channel?.yt;
+  if(!ytId)return;
+  const btn=$('post-grant-upload');
+  btn.disabled=true;
+  $('post-feedback').textContent='Đang tạo liên kết cấp quyền Đẩy Nháp (youtube.upload · chỉ Riêng tư)…';
+  try{
+    const res=await fetch('/api/studio/youtube',{method:'POST',headers:{'Content-Type':'application/json','X-Abyss-Client':'1'},body:JSON.stringify({action:'authorize-upload',channel:ytId,expected:ytId})});
+    const out=await res.json();
+    if(!res.ok)throw Error(out.error || 'Chưa khởi tạo được liên kết cấp quyền.');
+    if(out.authorization?.url){
+      try{await navigator.clipboard.writeText(out.authorization.url);}catch{}
+      $('post-feedback').textContent='Đã tạo & chép liên kết cấp quyền Đẩy Nháp. Mở trong trình duyệt đã đăng nhập kênh, sau đó dán địa chỉ trả về tại mục Phân tích → Cài đặt YouTube.';
+      location.hash='analytics';
+    }
+  }catch(e){
+    $('post-feedback').textContent=e.message;
+  }finally{
+    btn.disabled=false;
+  }
+});
+$('post-open-chrome-studio')?.addEventListener('click',async()=>{
+  if(!doc?.channel?.id)return;
+  const receipt=lastPostingHybrid?.status?.drafts?.[$('post-episode')?.value];
+  const fallbackUrl=receipt?.studioUrl || lastPostingHybrid?.status?.studioUploadUrl || 'https://studio.youtube.com/';
+  const btn=$('post-open-chrome-studio');
+  btn.disabled=true;
+  try{
+    const res=await fetch('/api/studio/channel-chrome/open',{method:'POST',headers:{'Content-Type':'application/json','X-Abyss-Client':'1'},body:JSON.stringify({channel:doc.channel.id,target:'studio'})});
+    const out=await res.json();
+    if(!res.ok)throw Error(out.error || '');
+    $('post-feedback').textContent='Đã mở YouTube Studio bằng Chrome riêng của kênh.'+(receipt?.studioUrl?' Mở bản nháp: '+receipt.studioUrl:'');
+  }catch{
+    window.open(fallbackUrl,'_blank','noopener,noreferrer');
+    $('post-feedback').textContent='Đã mở liên kết YouTube Studio trong tab mới (chưa gắn Chrome riêng cho kênh này).';
+  }finally{
+    btn.disabled=false;
+  }
+});
 $('post-episode').addEventListener('change',()=>{location.hash='posting/'+$('post-episode').value;});
 $('post-package').addEventListener('click',async event=>{
   const id=event.target.closest('[data-copy]')?.dataset.copy;
@@ -676,15 +825,15 @@ async function load(force=false){
         if(project)Object.assign(project,{label:ep.label,posting});
       }
     }
-    if(data.checkpoint){
+    {
       try{
-        const response=await fetch('/production/visual-lab/posting/'+encodeURIComponent(channel)+'.json',{cache:'no-cache'});
+        const response=await fetch('/production/visual-lab/posting/'+encodeURIComponent(channel)+'.json',{cache:'no-store'});
         if(response.ok){
           const shelf=await response.json();
           if(shelf.channel!==data.channel.id)throw Error('Sai kênh trong gói đăng.');
           data.postingShelf=shelf.episodes;
           for(const [episode,pack] of Object.entries(shelf.episodes)){
-            const project=data.workplan.projects.find(p=>p.id===episode);
+            const project=data.workplan?.projects?.find(p=>p.id===episode);
             let row=data.rows.find(item=>item.episode===episode);
             if(!row){
               const publicRows=data.rows.filter(item=>!item.episode && item.status==='public');

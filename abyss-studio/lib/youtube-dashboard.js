@@ -17,9 +17,21 @@ const consents = new Map(), connections = new Map(), notices = new Map();
 const syncQueue = new Set();
 function reject(message,status=400) {throw Object.assign(new Error(message),{status});}
 
+function resolvePythonBin() {
+  const candidates = [
+    process.env.ABYSS_PYTHON,
+    path.resolve(root, '../runtime/python/python.exe'),
+    path.resolve(root, 'runtime/python/python.exe'),
+  ].filter(Boolean);
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return 'python';
+}
+
 function python(script,args=[],input=null,{signal,onLine,onInput,timeoutMs=30_000,timeoutMessage='Tác vụ mất quá nhiều thời gian. Bạn có thể thử lại.'}={}) {
   return new Promise((resolve,reject)=>{
-    const worker=spawn('python',['-X','utf8',path.join(root,'scripts',script),...args],{windowsHide:true,stdio:['pipe','pipe','ignore']});
+    const worker=spawn(resolvePythonBin(),['-X','utf8',path.join(root,'scripts',script),...args],{windowsHide:true,stdio:['pipe','pipe','ignore']});
     let output='', failure='';
     function stop(reason) {
       failure=reason;
@@ -69,6 +81,7 @@ function profiles() {
       title:profile.title,
       handle:profile.handle || '',
       thumbnail:profile.thumbnail || '',
+      uploadEnabled:profile.uploadEnabled === true,
       syncedAt:profile.syncedAt || null,
       authorized:true,
     });
@@ -97,7 +110,7 @@ export function youtubeStatus(channel=defaultChannel) {
   const latest=dailyReport('latest',selected.id), dir=channelArchive(selected.id);
   const dates=fs.existsSync(dir)?fs.readdirSync(dir).filter(s=>/^\d{4}-\d{2}-\d{2}\.json$/.test(s)).sort().reverse().map(s=>s.slice(0,10)):[];
   const last=connections.get(channel);
-  return {linkConsent:true,manualReturn:true,configured:fs.existsSync(path.join(vault,'client.bin')),authorized:selected.authorized,channel:selected.id,channels,
+  return {linkConsent:true,manualReturn:true,configured:fs.existsSync(path.join(vault,'client.bin')),authorized:selected.authorized,uploadAuthorized:selected.uploadEnabled===true,channel:selected.id,channels,
     vidiqEnabled:fs.existsSync(path.join(vault,'vidiq',selected.id+'.bin')),
     busy:attempt?'authorize':busy,message:notices.get(channel) || message,lastConnection:last?{id:last.id,channels:last.channels}:null,
     authorization:attempt?{id:attempt.id,url:attempt.url,expiresAt:attempt.expiresAt,expected:attempt.expected}:null,
@@ -113,19 +126,19 @@ function startSync(channels) {
       message='Đã cập nhật báo cáo cục bộ'+(names?' cho '+names:'')+'.';},err=>{message=err.message;})
     .finally(()=>{busy='';startSync([]);});
 }
-async function startAuthorization(channel,email='',expected=null) {
+async function startAuthorization(channel,email='',expected=null,{includeUpload=false}={}) {
   if(!fs.existsSync(path.join(vault,'client.bin')))reject('Nhập file Desktop app trước.');
   if(typeof email!=='string' || (email && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||email.length>254)))reject('Địa chỉ email không hợp lệ.');
   const current=consents.get(channel);
   if(current){
-    if(current.expected!==expected || current.email!==email)reject('Có lượt cấp quyền khác cho kênh này. Hãy hoàn tất hoặc hủy lượt đó trong cài đặt.',409);
+    if(current.expected!==expected || current.email!==email || Boolean(current.includeUpload)!==Boolean(includeUpload))reject('Có lượt cấp quyền khác cho kênh này. Hãy hoàn tất hoặc hủy lượt đó trong cài đặt.',409);
     await current.ready;return;
   }
-  const attempt={id:randomUUID(),email,expected,url:null,controller:new AbortController(),expiresAt:Date.now()+consentWindowMs};
+  const attempt={id:randomUUID(),email,expected,includeUpload:Boolean(includeUpload),url:null,controller:new AbortController(),expiresAt:Date.now()+consentWindowMs};
   let ready,failed;
   attempt.ready=new Promise((resolve,reject)=>{ready=resolve;failed=reject;});
   notices.delete(channel);consents.set(channel,attempt);
-  attempt.finished=python('youtube_account.py',['authorize','--manual'],{email,expected,wait_seconds:consentWindowMs/1000},{
+  attempt.finished=python('youtube_account.py',['authorize','--manual'],{email,expected,include_upload:Boolean(includeUpload),wait_seconds:consentWindowMs/1000},{
     onInput:send=>{attempt.send=send;},
     onLine(event){
       if(typeof event.consent_url!=='string')return false;
@@ -183,10 +196,10 @@ export async function youtubeAction(action,input) {
   const channel=input.channel ?? defaultChannel;
   if(!idPattern.test(channel))reject('Mã kênh không hợp lệ.');
   if(action==='complete-authorization')return completeAuthorization(channel,input.callback);
-  if(action==='authorize'){
+  if(action==='authorize' || action==='authorize-upload'){
     if(busy && busy!=='sync')reject('Đang cập nhật cấu hình YouTube.',409);
     if(input.expected!=null && input.expected!==channel)reject('Mã kênh cấp quyền không khớp.');
-    await startAuthorization(channel,input.email,input.expected ?? null);return youtubeStatus(channel);
+    await startAuthorization(channel,input.email,input.expected ?? null,{includeUpload:action==='authorize-upload' || input.includeUpload===true});return youtubeStatus(channel);
   }
   if(action==='cancel-authorization' || action==='retry-authorization') {
     const attempt=consents.get(channel);
@@ -194,7 +207,7 @@ export async function youtubeAction(action,input) {
       reject('Lượt cấp quyền đã thay đổi. Kiểm tra trạng thái hiện tại.',409);
     attempt.controller.abort();
     await attempt.finished;
-    if(action==='retry-authorization')await startAuthorization(channel,attempt.email,attempt.expected);
+    if(action==='retry-authorization')await startAuthorization(channel,attempt.email,attempt.expected,{includeUpload:attempt.includeUpload});
     return youtubeStatus(channel);
   }
   if(action==='sync-profiles')return syncYoutubeProfiles(input.channels ?? (input.channel ? [input.channel] : null));

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -42,16 +43,42 @@ export function channelChromeRoot({localAppData=process.env.LOCALAPPDATA}={}){
   return path.join(String(localAppData || ''),'AbyssStudio','ChannelChrome');
 }
 
-export function personalChromeUserDataDir({localAppData=process.env.LOCALAPPDATA}={}){
-  return path.join(String(localAppData || ''),'Google','Chrome','User Data');
+export function personalChromeLocalAppData(opts={}){
+  const localAppData=Object.hasOwn(opts,'localAppData')?opts.localAppData:process.env.LOCALAPPDATA;
+  const userProfile=Object.hasOwn(opts,'userProfile')?opts.userProfile:process.env.USERPROFILE;
+  const direct=String(localAppData || '').trim();
+  if(direct && fs.existsSync(path.join(direct,'Google','Chrome','User Data','Local State'))){
+    return direct;
+  }
+  const prof=String(userProfile || '').trim();
+  const explicitUserProfile=Object.hasOwn(opts,'userProfile');
+  const tmpNorm=normalizeDirPath(os.tmpdir());
+  const directNorm=normalizeDirPath(direct);
+  const insideTemp=Boolean(tmpNorm && directNorm && (directNorm===tmpNorm || directNorm.startsWith(tmpNorm+'\\')));
+  if(prof && (explicitUserProfile || !insideTemp)){
+    const winLocal=path.join(prof,'AppData','Local');
+    if(fs.existsSync(path.join(winLocal,'Google','Chrome','User Data','Local State'))){
+      return winLocal;
+    }
+  }
+  return direct;
 }
 
-export function isPersonalChromeDir(dirPath,{localAppData=process.env.LOCALAPPDATA}={}){
+export function personalChromeUserDataDir(opts={}){
+  const explicitOverride=!Object.hasOwn(opts,'localAppData') && !Object.hasOwn(opts,'userProfile')
+    ?String(process.env.ABYSS_PC_CHROME_USER_DATA || '').trim()
+    :'';
+  if(explicitOverride)return explicitOverride;
+  return path.join(personalChromeLocalAppData(opts),'Google','Chrome','User Data');
+}
+
+export function isPersonalChromeDir(dirPath,opts={}){
   const norm=normalizeDirPath(dirPath);
   if(!norm)return true;
   if(norm.includes('\\google\\chrome\\user data'))return true;
-  if(!localAppData)return false;
-  const personal=normalizeDirPath(personalChromeUserDataDir({localAppData}));
+  const resolvedLocal=personalChromeLocalAppData(opts);
+  if(!resolvedLocal)return false;
+  const personal=normalizeDirPath(personalChromeUserDataDir(opts));
   return norm===personal || norm.startsWith(personal+'\\');
 }
 
@@ -67,9 +94,10 @@ export function isValidDedicatedDir(dirPath,{localAppData=process.env.LOCALAPPDA
   return /^[\w-]+$/i.test(rest);
 }
 
-export function readPersonalActiveDirectories({localAppData=process.env.LOCALAPPDATA}={}){
-  if(!localAppData)return [];
-  const file=path.join(personalChromeUserDataDir({localAppData}),'Local State');
+export function readPersonalActiveDirectories(opts={}){
+  const userDataDir=personalChromeUserDataDir(opts);
+  if(!userDataDir)return [];
+  const file=path.join(userDataDir,'Local State');
   try{
     const state=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
     const active=Array.isArray(state?.profile?.last_active_profiles)

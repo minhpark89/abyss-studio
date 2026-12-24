@@ -43,7 +43,11 @@ const {
   isPersonalChromeDir,
   isValidDedicatedDir,
   normalizeDirPath,
+  personalChromeLocalAppData,
+  personalChromeUserDataDir,
+  readPersonalActiveDirectories,
 }=await import('../lib/chrome-process.js');
+const {availableProfiles}=await import('../lib/native-profiles.js');
 const {
   chromeSettings,
   chromeSettingsWithLive,
@@ -793,5 +797,42 @@ test('Regression: unused placeholder channel dir stays hidden, active legacy ded
   }finally{
     const leftover=chromeSettings('abyss-fieldnotes').inventory.find(p=>p.id==='drift-guard');
     if(leftover)await deleteDedicatedProfile({id:'drift-guard',revision:leftover.revision,deleteDataDir:true});
+  }
+});
+
+test('Hybrid Portable LOCALAPPDATA fallback discovers real Windows personal Chrome while keeping Dedicated profiles portable and personal Chrome protected',()=>{
+  const hybridRoot=fs.mkdtempSync(path.join(os.tmpdir(),'abyss-hybrid-portable-'));
+  try{
+    const portableLocalAppData=path.join(hybridRoot,'runtime','LocalAppData');
+    const fakeUserProfile=path.join(hybridRoot,'Users','2KPC.VN');
+    const realWinChrome=path.join(fakeUserProfile,'AppData','Local','Google','Chrome','User Data');
+    fs.mkdirSync(path.join(portableLocalAppData,'AbyssStudio','ChannelChrome','second-zero'),{recursive:true});
+    fs.mkdirSync(path.join(realWinChrome,'Default'),{recursive:true});
+    fs.mkdirSync(path.join(realWinChrome,'Profile 3'),{recursive:true});
+    fs.mkdirSync(path.join(realWinChrome,'Profile 12'),{recursive:true});
+    fs.writeFileSync(path.join(realWinChrome,'Local State'),JSON.stringify({
+      profile:{
+        last_used:'Profile 3',
+        last_active_profiles:['Profile 3','Profile 12'],
+        info_cache:{
+          Default:{name:'PC Default'},
+          'Profile 3':{name:'Muse 03'},
+          'Profile 12':{name:'Muse 12'},
+        },
+      },
+    },null,2));
+
+    const opts={localAppData:portableLocalAppData,userProfile:fakeUserProfile};
+    assert.equal(normalizeDirPath(personalChromeLocalAppData(opts)),normalizeDirPath(path.join(fakeUserProfile,'AppData','Local')));
+    assert.equal(normalizeDirPath(personalChromeUserDataDir(opts)),normalizeDirPath(realWinChrome));
+    assert.deepEqual(readPersonalActiveDirectories(opts),['Profile 3','Profile 12']);
+
+    const discovered=availableProfiles(opts);
+    assert.deepEqual(discovered.map(p=>p.directory).sort(),['Default','Profile 12','Profile 3']);
+    assert.equal(isPersonalChromeDir(realWinChrome,opts),true);
+    assert.equal(isValidDedicatedDir(path.join(portableLocalAppData,'AbyssStudio','ChannelChrome','second-zero'),opts),true);
+    assert.equal(isValidDedicatedDir(realWinChrome,opts),false);
+  }finally{
+    fs.rmSync(hybridRoot,{recursive:true,force:true});
   }
 });

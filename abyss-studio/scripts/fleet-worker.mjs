@@ -39,8 +39,42 @@ function readActiveJobs() {
   return jobs;
 }
 
+export function resolvePythonExe() {
+  const candidates = [
+    process.env.ABYSS_PYTHON,
+    path.resolve(codeRoot, '../runtime/python/python.exe'),
+    path.resolve(codeRoot, 'runtime/python/python.exe'),
+  ].filter(Boolean);
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return 'python';
+}
+
+export async function detectBusyInteractiveSessions() {
+  if (process.platform !== 'win32') return [];
+  const ps = "$out=@(); Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ForEach-Object { $n=[string]$_.Name; $c=[string]$_.CommandLine; if ($n -match '^(codex|RobloxStudioBeta|blender|ffmpeg)\\.exe$' -or ($n -ieq 'node.exe' -and $c -match '@openai[\\\\/]codex|codex\\.js')) { $out += $n } }; @($out | Select-Object -Unique) | ConvertTo-Json -Compress";
+  try {
+    const {stdout} = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+      windowsHide: true,
+      timeout: 6000,
+    });
+    const raw = String(stdout || '').trim();
+    if (!raw || raw === 'null') return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [parsed];
+  } catch {
+    return [];
+  }
+}
+
 async function maybeApplyRollingUpdate(target, activeJobs) {
   if (!autoApplyUpdate || updating || !target || activeJobs.length > 0) return;
+  const busySessions = await detectBusyInteractiveSessions();
+  if (busySessions.length > 0) {
+    console.log(`[fleet-worker] Active session (${busySessions.join(', ')}) detected -> deferring rolling update to ${target}`);
+    return;
+  }
   const updater = [
     path.resolve(codeRoot, '../update_app.py'),
     path.join(codeRoot, 'scripts/update_app.py'),
@@ -49,7 +83,7 @@ async function maybeApplyRollingUpdate(target, activeJobs) {
   updating = true;
   try {
     console.log(`[fleet-worker] Node idle -> applying zero-reboot rolling update to ${target}`);
-    await execFileAsync('python', ['-X', 'utf8', updater, '--target', target, '--graceful'], {
+    await execFileAsync(resolvePythonExe(), ['-X', 'utf8', updater, '--target', target, '--graceful'], {
       windowsHide: true,
       timeout: 300000,
       env: {...process.env, ABYSS_CODE_DIR: codeRoot, ABYSS_DATA_DIR: dataRoot},
@@ -129,7 +163,7 @@ export async function executeJob(job) {
     if (!rel || !abs.startsWith(path.resolve(dataRoot)) || !fs.existsSync(abs)) {
       throw new Error(`Không tìm thấy tệp video QA: ${rel}`);
     }
-    const {stdout} = await execFileAsync('python', [
+    const {stdout} = await execFileAsync(resolvePythonExe(), [
       '-X', 'utf8', path.join(codeRoot, 'scripts/qa_funnel.py'),
       '--video', abs,
       '--channel', String(job.channel_slug || payload.channel || 'studio'),
@@ -167,7 +201,7 @@ export async function executeJob(job) {
   }
 
   if (kind === 'radar_scan') {
-    const {stdout} = await execFileAsync('python', ['-X', 'utf8', path.join(codeRoot, 'scripts/daily_niche_radar.py')], {
+    const {stdout} = await execFileAsync(resolvePythonExe(), ['-X', 'utf8', path.join(codeRoot, 'scripts/daily_niche_radar.py')], {
       windowsHide: true, timeout: 90000, env,
     });
     const doc = JSON.parse(stdout.trim() || '{}');
@@ -175,7 +209,7 @@ export async function executeJob(job) {
   }
 
   if (kind === 'growth_compile') {
-    const {stdout} = await execFileAsync('python', ['-X', 'utf8', path.join(codeRoot, 'scripts/growth_compiler.py')], {
+    const {stdout} = await execFileAsync(resolvePythonExe(), ['-X', 'utf8', path.join(codeRoot, 'scripts/growth_compiler.py')], {
       windowsHide: true, timeout: 90000, env,
     });
     return {kind, compiled: true, summary: stdout.trim().slice(0, 400)};
@@ -186,7 +220,7 @@ export async function executeJob(job) {
     if (!fs.existsSync(script)) throw new Error('Chưa tìm thấy scripts/nvenc_vmaf_tuner.py');
     const args = ['-X', 'utf8', script, '--quick'];
     if (payload.video_path) args.push('--sample', path.resolve(dataRoot, String(payload.video_path).replace(/^\/+/, '')));
-    const {stdout} = await execFileAsync('python', args, {windowsHide: true, timeout: 180000, env});
+    const {stdout} = await execFileAsync(resolvePythonExe(), args, {windowsHide: true, timeout: 180000, env});
     return {kind, profile: JSON.parse(stdout.trim() || '{}')};
   }
 

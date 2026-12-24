@@ -6,6 +6,16 @@ param(
     [ValidateSet('standalone','hub','worker','hybrid')][string]$Role
 )
 $ErrorActionPreference = 'Stop'
+foreach ($rtBase in @((Join-Path $PSScriptRoot 'runtime'), (Join-Path (Split-Path $PSScriptRoot -Parent) 'runtime'))) {
+    foreach ($sub in @('node','python')) {
+        $cand = Join-Path $rtBase $sub
+        if ((Test-Path -LiteralPath $cand) -and ($env:PATH -notlike "*$cand*")) {
+            $env:PATH = "$cand;$env:PATH"
+        }
+    }
+}
+$pythonCmd = Get-Command python -ErrorAction SilentlyContinue
+$pythonExe = if ($pythonCmd) { $pythonCmd.Source } else { 'python' }
 $studio = Join-Path $PSScriptRoot 'abyss-studio'
 $dataRoot = if ($DataDir) { [IO.Path]::GetFullPath($DataDir) } elseif ($env:ABYSS_DATA_DIR) { [IO.Path]::GetFullPath($env:ABYSS_DATA_DIR) } else { $studio }
 if ($DataDir) { $env:ABYSS_DATA_DIR = $dataRoot }
@@ -39,7 +49,7 @@ foreach ($seed in Get-ChildItem -Directory $seedRoot) {
         if ((Test-Path -LiteralPath $src) -and !(Test-Path -LiteralPath $dest)) { [IO.File]::Copy($src, $dest) }
     }
     if (!(Test-Path (Join-Path $folder 'CHECKPOINT.md'))) {
-        & python -X utf8 (Join-Path $studio 'scripts/channel-checkpoint.py') save $seed.Name
+        & $pythonExe -X utf8 (Join-Path $studio 'scripts/channel-checkpoint.py') save $seed.Name
         if ($LASTEXITCODE -ne 0) { throw "Could not initialize $($seed.Name)" }
     }
 }

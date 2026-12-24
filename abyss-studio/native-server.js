@@ -43,6 +43,7 @@ import {gatewayStatus} from './lib/muse-gateway.js';
 import {museJobs,proxyMedia} from './lib/muse-api-jobs.js';
 import {apiJSON} from './lib/muse-api-client.js';
 import {addMuseAccount,manageMuseAccount,setVideoRouting,bulkImportMuseAccounts,bulkSetVideoRouting,autoPauseHighQuotaAccounts,bulkCheckMuseAccounts,bulkRefreshMuseQuotas} from './lib/muse-accounts.js';
+import {syncPostingShelf,syncAllPostingShelves,getPostingStatus,startPrivateDraftUpload} from './lib/posting-shelf.js';
 import {getMuseProxyStatus,saveMuseProxy,testMuseProxy} from './lib/muse-proxy.js';
 import {channelBoard} from './lib/channel-board.js';
 import {channelManager} from './lib/channel-manager.js';
@@ -680,6 +681,15 @@ const server=http.createServer(async(req,res)=>{
    if(route==='/api/studio/control-room/published-media'){const out=await publishedMedia(input);studioBus.emit('monitor.changed',{channel:input.channel,reason:'published-media'});return json(res,out);}
    if(route==='/api/studio/control-room/link'){const out=linkMonitorChannel(input.channel,input.youtube,input.expected);studioBus.emit('monitor.changed',{channel:input.channel,reason:'link'});return json(res,out);}
    if(route==='/api/studio/control-room/sync'){const out=await refreshChannel(input.channel);studioBus.emit('monitor.changed',{channel:input.channel,reason:'sync'});return json(res,out);}
+   if(route==='/api/studio/posting/sync'){
+    const out=input.channel?syncPostingShelf(input.channel):syncAllPostingShelves();
+    studioBus.emit('monitor.changed',{channel:input.channel||'*',reason:'posting-sync'});
+    return json(res,out);
+   }
+   if(route==='/api/studio/posting/upload-draft'){
+    const out=startPrivateDraftUpload(input,{onProgress:st=>studioBus.emit('monitor.changed',{channel:st.channel,episode:st.episode,reason:'posting-draft',stage:st.stage,pct:st.pct})});
+    return json(res,out,202);
+   }
    if(route==='/api/studio/youtube'){const out=await youtubeAction(input.action,input);studioBus.emit('youtube.changed',{action:input.action});return json(res,out);}
    if(route==='/api/studio/render-file')return json(res,await renderFile(input));
    if(route==='/api/studio/fieldnotes/metrics'){const out=recordMetrics(input);studioBus.emit('fieldnotes.changed',{reason:'metrics'});return json(res,out);}
@@ -745,6 +755,10 @@ const server=http.createServer(async(req,res)=>{
   if(route==='/api/studio/youtube' || route==='/api/studio/youtube/report'){
    const params=new URL(req.url,'http://'+host).searchParams,channel=params.get('channel') ?? undefined;
    return json(res,route.endsWith('/report')?dailyReport(params.get('day') || 'latest',channel):youtubeStatus(channel));
+  }
+  if(route==='/api/studio/posting/status'){
+   const params=new URL(req.url,'http://'+host).searchParams;
+   return json(res,getPostingStatus(params.get('channel')||'abyss-fieldnotes',{autoSync:params.get('sync')==='1'}));
   }
   if(route==='/api/studio/control-room'){
    const params=new URL(req.url,'http://'+host).searchParams;

@@ -32,3 +32,14 @@ Chạy theo đúng CLI trong `ENGINE_FORM.md` (Zero-Hardcode trong engine, khôn
 
 ## Stage: qa_funnel
 Chạy kiểm mượt 60fps, khung hình đứng/đen, đồng bộ âm thanh va chạm, độ lớn LUFS/True-Peak, trình phát Chromium `0` khung rớt (`build_short.py --stage qa` hoặc `build_episode.py --stage verify --player-mode fast` + `--stage package` xuất đủ 4 tệp `en-US` + `manifest.json` kèm mốc `MM:SS` và 3 mốc mid-roll). Soi trực quan contact sheet + ảnh bìa trước khi báo duyệt. Ghi `execution_trace.json` nếu dựng qua `codex-video-factory`, kiểm ngôn ngữ `en-US` và chạy `channel-checkpoint.py save pip-and-plunk` rồi `check pip-and-plunk`. Tự sửa tối đa 3 vòng trước Gate 2.
+
+## Permanent Shorts QA policy
+
+All Shorts built by `engine-shorts/build_short.py` now pass four hard gates. The schema and engine enforce the values, so a spec cannot weaken or disable them.
+
+- Full-bleed Corner Guard checks four encoded 8x8 px corners and fails below luma 14 for floor-seal, rainbow-grid, territory-war, or any spec requiring full bleed.
+- Zero-Intersection and Flush-Fit Guard requires substantive `geometry_checks` from `assert.py`, zero AABB overlap, and final flush error at or below 0.002 scene units for floor-seal, rainbow-grid, territory-war, and ceramic-morph.
+- Audio Density and Second-Half Escalation Guard requires 2.8 onsets per second for 12-24s Shorts, no event gap above 1.4s, and second-half density at least 1.20x first-half density.
+- Spec and Assert Depth Guard requires `hooks.twist_s` at 45-65% of duration and `related_video_id: "PP19"`.
+
+The niche evolution is locked as Audio-First Physics Melody, 0.000mm Anti-AI-Slop Precision, Micro-Stakes Hook 0.5s, and the 55% Mid-Short Rule-Flip Twist. Every Short uses the Shorts -> Long-Form funnel through Related Video to PP19.

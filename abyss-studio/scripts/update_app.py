@@ -1,13 +1,15 @@
-"""Zero-reboot Abyss Studio updater with graceful render drain, healthcheck, and automatic rollback."""
+"""Zero-reboot Abyss Studio updater with graceful render/Codex drain, portable runtime support, healthcheck, and automatic rollback."""
 import argparse
 import contextlib
 import json
 import msvcrt
 import os
 import re
+import shutil
 import signal
 import socket
 import subprocess
+import sys
 import time
 import urllib.request
 from datetime import datetime, timezone
@@ -22,6 +24,42 @@ REPO = "https://github.com/minhpark89/abyss-studio.git"
 def data_root_for(repo_root: Path) -> Path:
     explicit = os.environ.get("ABYSS_DATA_DIR")
     return Path(explicit).resolve() if explicit else (repo_root / "abyss-studio")
+
+
+def resolve_portable_runtime_dirs(repo_root: Path) -> list[Path]:
+    """Locate bundled portable node/python directories (e.g. E:\\ABYSS-STUDIO\\runtime\\{node,python})."""
+    roots = [repo_root / "runtime", repo_root.parent / "runtime"]
+    found: list[Path] = []
+    for base in roots:
+        for sub in ("node", "python", "git\\cmd"):
+            cand = base / sub
+            if cand.is_dir() and cand not in found:
+                found.append(cand)
+    return found
+
+
+def resolve_node_exe(repo_root: Path) -> str:
+    candidates = [
+        os.environ.get("ABYSS_NODE"),
+        str(repo_root / "runtime" / "node" / "node.exe"),
+        str(repo_root.parent / "runtime" / "node" / "node.exe"),
+        shutil.which("node"),
+    ]
+    for item in candidates:
+        if item and Path(item).is_file():
+            return str(Path(item))
+    return "node"
+
+
+def build_portable_env(repo_root: Path, extra: dict[str, str] | None = None) -> dict[str, str]:
+    env = dict(os.environ)
+    rt_dirs = [str(d) for d in resolve_portable_runtime_dirs(repo_root)]
+    if rt_dirs:
+        cur_path = env.get("PATH", "")
+        env["PATH"] = os.pathsep.join(rt_dirs + ([cur_path] if cur_path else []))
+    if extra:
+        env.update(extra)
+    return env
 
 
 def git(repo_root: Path, *args):
@@ -79,7 +117,66 @@ def active_render_jobs(data_dir: Path) -> list[dict]:
     return live
 
 
+def active_interactive_sessions() -> list[dict]:
+    """Detect live Codex CLI, Roblox Studio, Blender, or FFmpeg sessions so updates NEVER interrupt them."""
+    mock = os.environ.get("ABYSS_TEST_ACTIVE_SESSIONS")
+    if mock is not None:
+        try:
+            parsed = json.loads(mock)
+            return parsed if isinstance(parsed, list) else []
+        except Exception:
+            return []
+    if os.name != "nt":
+        return []
+    ps = (
+        "$out = @(); "
+        "Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ForEach-Object { "
+        "  $n = [string]$_.Name; $c = [string]$_.CommandLine; "
+        "  if ($n -match '^(codex|RobloxStudioBeta|blender|ffmpeg)\\.exe$' -or ($n -ieq 'node.exe' -and $c -match '@openai[\\\\/]codex|codex\\.js')) { "
+        "    $out += [PSCustomObject]@{ pid = [int]$_.ProcessId; name = $n } "
+        "  } "
+        "}; "
+        "@($out) | ConvertTo-Json -Compress"
+    )
+    try:
+        proc = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True,
+            text=True,
+            timeout=6,
+            check=False,
+        )
+        raw = (proc.stdout or "").strip()
+        if not raw or raw == "null":
+            return []
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, list) else [parsed]
+    except Exception:
+        return []
+
+
+def _pid_is_native_server(pid: int) -> bool:
+    if os.name != "nt":
+        return True
+    try:
+        proc = subprocess.run(
+            [
+                "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                f"(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}' -ErrorAction SilentlyContinue).CommandLine",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        cmd = (proc.stdout or "").lower()
+        return "native-server.js" in cmd
+    except Exception:
+        return False
+
+
 def stop_native_server(data_dir: Path, wait_s=6.0) -> bool:
+    """Stop ONLY the single native-server.js PID (NEVER /T tree-kill, so Muse/Codex/children are never killed)."""
     rt_file = data_dir / "native-app-runtime.json"
     if not rt_file.is_file():
         return False
@@ -89,9 +186,12 @@ def stop_native_server(data_dir: Path, wait_s=6.0) -> bool:
         return False
     if not pid_alive(pid):
         return False
+    if not _pid_is_native_server(pid):
+        return False
     try:
         if os.name == "nt":
-            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, timeout=5, check=False)
+            # Single-PID stop ONLY (no /T tree kill!) so child services or external sessions are NEVER terminated.
+            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, timeout=5, check=False)
         else:
             os.kill(pid, signal.SIGTERM)
     except OSError:
@@ -108,12 +208,17 @@ def start_native_server(repo_root: Path, data_dir: Path, port: int):
     studio = repo_root / "abyss-studio"
     log_path = data_dir / "desktop-server.log"
     data_dir.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ)
-    env["NATIVE_STUDIO_PORT"] = str(port)
-    env["ABYSS_DATA_DIR"] = str(data_dir.parent)
+    node_exe = resolve_node_exe(repo_root)
+    env = build_portable_env(
+        repo_root,
+        {
+            "NATIVE_STUDIO_PORT": str(port),
+            "ABYSS_DATA_DIR": str(data_dir.parent),
+        },
+    )
     with log_path.open("ab") as log:
         subprocess.Popen(
-            ["node", "native-server.js"],
+            [node_exe, "native-server.js"],
             cwd=str(studio),
             env=env,
             stdout=log,
@@ -182,6 +287,7 @@ def update(
     health_timeout: float = 12.0,
     skip_setup: bool = False,
     allow_custom_origin: bool = False,
+    allow_active_sessions: bool = False,
 ):
     data_dir = data_root_for(repo_root) / "data"
     pending_file = data_dir / "pending-app-update"
@@ -227,14 +333,26 @@ def update(
             write_result(data_dir, {"status": "deferred_active_render", "target": target, "active_renders": len(renders)})
             return {"status": "deferred_active_render", "target": target}
 
+        # Never interrupt active interactive Codex CLI / Roblox Studio / Blender / FFmpeg sessions during automatic graceful updates
+        if graceful and not allow_active_sessions:
+            sessions = active_interactive_sessions()
+            if sessions:
+                names = sorted({str(s.get("name") or "session") for s in sessions})
+                msg = f"Đang có phiên chạy dở ({', '.join(names)}). Tạm hoãn cập nhật tự động bản {target[:12]} để bảo vệ tiến độ."
+                print(msg)
+                write_result(data_dir, {"status": "deferred_active_session", "target": target, "active_sessions": names})
+                return {"status": "deferred_active_session", "target": target, "active_sessions": names}
+
         was_running = services_running()
         if was_running and not graceful:
             print("Đã tải bản", target[:12], "· Dùng --graceful để cập nhật không cần reboot, hoặc khởi động lại Abyss.")
             return {"status": "deferred_busy", "target": target}
 
-        # Zero-reboot graceful path: record rollback anchor, stop server, fast-forward, setup, restart & verify
+        # Zero-reboot graceful path: record rollback anchor, stop ONLY native-server PID, fast-forward, setup, restart & verify
         (data_dir / "last-good-commit").write_text(current_head + "\n", encoding="ascii")
         port = int(os.environ.get("NATIVE_STUDIO_PORT", "4320"))
+        setup_headless = headless or bool(resolve_portable_runtime_dirs(repo_root)) or os.environ.get("ABYSS_ROLE") in ("hub", "worker", "hybrid")
+        setup_env = build_portable_env(repo_root)
         if was_running and graceful:
             stop_native_server(data_dir)
 
@@ -242,7 +360,7 @@ def update(
             git(repo_root, "merge", "--ff-only", "--no-overwrite-ignore", target)
             if not skip_setup:
                 command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(repo_root / "Setup.ps1")]
-                subprocess.run(command + (["-Headless"] if headless else []), cwd=repo_root, check=True)
+                subprocess.run(command + (["-Headless"] if setup_headless else []), cwd=repo_root, env=setup_env, check=True)
             check_url = health_url or (f"http://127.0.0.1:{port}/api/studio/runtime" if (was_running and graceful) else "")
             if was_running and graceful and not health_url:
                 start_native_server(repo_root, data_dir, port)
@@ -260,7 +378,7 @@ def update(
                 git(repo_root, "reset", "--hard", current_head)
                 if not skip_setup:
                     command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(repo_root / "Setup.ps1")]
-                    subprocess.run(command + (["-Headless"] if headless else []), cwd=repo_root, check=False)
+                    subprocess.run(command + (["-Headless"] if setup_headless else []), cwd=repo_root, env=setup_env, check=False)
                 if was_running and graceful and not health_url:
                     start_native_server(repo_root, data_dir, port)
             except Exception:
@@ -280,6 +398,7 @@ if __name__ == "__main__":
     parser.add_argument("--health-timeout", type=float, default=12.0)
     parser.add_argument("--skip-setup", action="store_true")
     parser.add_argument("--allow-custom-origin", action="store_true")
+    parser.add_argument("--allow-active-sessions", action="store_true", help="Allow restart even if Codex/Roblox is running")
     args = parser.parse_args()
     try:
         update(
@@ -292,6 +411,7 @@ if __name__ == "__main__":
             health_timeout=args.health_timeout,
             skip_setup=args.skip_setup,
             allow_custom_origin=args.allow_custom_origin,
+            allow_active_sessions=args.allow_active_sessions,
         )
     except (ValueError, OSError, RuntimeError, subprocess.CalledProcessError) as error:
         raise SystemExit(str(error)) from None

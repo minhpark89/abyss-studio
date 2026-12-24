@@ -3,15 +3,16 @@ import path from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {root,data} from './config.js';
+import {personalChromeLocalAppData,personalChromeUserDataDir} from './chrome-process.js';
 import {productionIndex} from './production-index.js';
 
 const registryFile=path.join(data,'native-chrome-profiles.json');
 const pairingFile=path.join(data,'native-chrome-pairings.json');
-const chromeRoot=path.join(process.env.LOCALAPPDATA,'Google','Chrome','User Data');
 const read=(p,fallback)=>{try{return JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));}catch(e){if(e.code==='ENOENT')return fallback;throw e;}};
 const save=(p,v)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p+'.tmp',JSON.stringify(v,null,2)+'\n');fs.renameSync(p+'.tmp',p);};
 const profileKey=directory=>directory==='Default'?'pc-chrome-default':'pc-chrome-profile-'+directory.split(' ')[1];
-export function availableProfiles(){
+export function availableProfiles(opts={}){
+ const chromeRoot=personalChromeUserDataDir(opts);
  const state=read(path.join(chromeRoot,'Local State'),{});
  return Object.entries(state.profile?.info_cache||{}).filter(([directory])=>/^(Default|Profile \d+)$/.test(directory)&&fs.existsSync(path.join(chromeRoot,directory))).map(([directory,info])=>({key:profileKey(directory),directory,name:info.name||directory,email:typeof info.user_name==='string'?info.user_name:''}));
 }
@@ -47,7 +48,12 @@ export function prepareExtension(key){
  return {profile_key:key,directory:dest,installed_automatically:false};
 }
 export function chromeExecutable(){
- const folders=[process.env['ProgramFiles(x86)'],process.env.ProgramFiles,process.env.LOCALAPPDATA].filter(Boolean);
+ const folders=[...new Set([
+  process.env['ProgramFiles(x86)'],
+  process.env.ProgramFiles,
+  process.env.LOCALAPPDATA,
+  personalChromeLocalAppData(),
+ ].filter(Boolean))];
  const exe=folders.map(p=>path.join(p,'Google/Chrome/Application/chrome.exe')).find(f=>fs.existsSync(f));
  if(!exe)throw Error('Không tìm thấy Chrome đã cài.');
  return exe;
@@ -58,7 +64,8 @@ export async function openNativeProfile(key,target,recordedThread=null){
  if(!Object.hasOwn(urls,target))throw Error('Chỉ mở Muse hoặc YouTube Studio từ đây.');
  if(recordedThread){if(target!=='muse'||!/^https:\/\/muse\.ai\/thread\/[\w-]+$/.test(recordedThread))throw Error('Hội thoại không hợp lệ.');urls.muse=recordedThread;}
  const exe=chromeExecutable();
- await new Promise((resolve,reject)=>{const p=spawn(exe,[`--profile-directory=${linked(key).directory}`,'--new-window','--start-maximized',urls[target]],{windowsHide:false,detached:true,stdio:'ignore'});p.once('error',reject);p.once('spawn',()=>{p.unref();resolve();});});
+ const env={...process.env,LOCALAPPDATA:personalChromeLocalAppData()||process.env.LOCALAPPDATA};
+ await new Promise((resolve,reject)=>{const proc=spawn(exe,[`--profile-directory=${linked(key).directory}`,'--new-window','--start-maximized',urls[target]],{env,windowsHide:false,detached:true,stdio:'ignore'});proc.once('error',reject);proc.once('spawn',()=>{proc.unref();resolve();});});
  return {opened:true,profile:p,target,account_verified:false};
 }
 let workerFlight=null,workerCache=null,workerChecked=0;

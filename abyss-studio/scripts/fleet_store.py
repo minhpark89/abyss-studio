@@ -255,9 +255,13 @@ def record_heartbeat(conn, payload):
         elif not auto_drain and drain_reason.endswith("thermal auto-drain"):
             drain_req = 0
             drain_reason = ""
-        # Clear pending update_target once node reports matching sha/version
-        if update_target and (git_sha == update_target or app_version == update_target):
-            log_event(conn, node_id, "node.updated", node_id=node_id, payload={"target": update_target, "git_sha": git_sha})
+        # Clear pending update_target once node reports matching sha/version (supports v1.5.2 <-> 1.5.2 & sha prefixes)
+        norm_target = update_target.strip().lstrip("vV")
+        norm_ver = str(app_version or "").strip().lstrip("vV")
+        sha_match = bool(git_sha and update_target and (git_sha == update_target or git_sha.startswith(update_target) or update_target.startswith(git_sha)))
+        ver_match = bool(norm_ver and norm_target and norm_ver == norm_target)
+        if update_target and (sha_match or ver_match):
+            log_event(conn, node_id, "node.updated", node_id=node_id, payload={"target": update_target, "git_sha": git_sha, "app_version": app_version})
             update_target = ""
             if drain_reason.startswith("Rolling update"):
                 drain_req = 0
@@ -334,12 +338,23 @@ def set_drain(conn, payload):
     drain = 1 if payload.get("drain", True) else 0
     reason = str(payload.get("reason") or ("Manual drain" if drain else ""))
     actor = str(payload.get("actor") or "owner")
-    cur = conn.execute("UPDATE nodes SET drain_requested=?, drain_reason=? WHERE node_id=?", (drain, reason, node_id))
+    keep_target = bool(payload.get("keep_update_target"))
+    if drain == 0 and not keep_target:
+        cur = conn.execute(
+            "UPDATE nodes SET drain_requested=?, drain_reason=?, update_target='' WHERE node_id=?",
+            (drain, reason, node_id),
+        )
+    else:
+        cur = conn.execute(
+            "UPDATE nodes SET drain_requested=?, drain_reason=? WHERE node_id=?",
+            (drain, reason, node_id),
+        )
     if cur.rowcount == 0:
         raise ValueError(f"Unknown node: {node_id}")
-    log_event(conn, actor, "node.drain" if drain else "node.undrain", node_id=node_id, payload={"reason": reason})
+    log_event(conn, actor, "node.drain" if drain else "node.undrain", node_id=node_id,
+              payload={"reason": reason, "cleared_update_target": (drain == 0 and not keep_target)})
     conn.commit()
-    return {"ok": True, "node_id": node_id, "drain": bool(drain), "reason": reason}
+    return {"ok": True, "node_id": node_id, "drain": bool(drain), "reason": reason, "cleared_update_target": (drain == 0 and not keep_target)}
 
 
 def create_approval(conn, payload):

@@ -79,6 +79,7 @@ RELEASE_SCRIPTS = [
     "voice_master.py",
     "voice_qa.py",
     "youtube_account.py",
+    "youtube_draft_upload.py",
     "youtube_reports.py",
 ]
 
@@ -109,10 +110,13 @@ def collect_pairs():
         src = LIVE_STUDIO / "scripts" / name
         if src.is_file():
             pairs.append((src, GH_STUDIO / "scripts" / name, f"scripts/{name}"))
-    # Also keep .codex/hooks.json synced into the release repo root
+    # Also keep .codex/hooks.json and root update_app.py synced into the release repo root
     hooks_src = WORKSPACE / ".codex/hooks.json"
     if hooks_src.is_file():
         pairs.append((hooks_src, GH_ROOT / ".codex/hooks.json", "../.codex/hooks.json"))
+    updater_src = LIVE_STUDIO / "scripts/update_app.py"
+    if updater_src.is_file():
+        pairs.append((updater_src, GH_ROOT / "update_app.py", "../update_app.py"))
     # Sync per-channel WORKFLOW.md and AGENTS.md templates ONLY into seeds/channels/<slug>/
     # (Never modify tracked abyss-studio/production/channels/ in release commits, so v1.1.0 Update.cmd passes its private-data guard.)
     for slug in ("abyss-fieldnotes", "weather-casebook", "pip-and-plunk", "robolox", "second-bell", "drama-action"):

@@ -15,6 +15,7 @@ import {
   isPersonalChromeDir,
   isValidDedicatedDir,
   normalizeDirPath,
+  personalChromeLocalAppData,
 } from './chrome-process.js';
 import {extensionDir,prepareProfileExtension,profileConnection,profileNetwork,releaseProfileRelay} from './profile-proxy.js';
 import {youtubeAction} from './youtube-dashboard.js';
@@ -1189,7 +1190,10 @@ export async function openChrome(input,port){
         args[args.length-1]=state.authorization.url;
       }
       await new Promise((resolve,reject)=>{
-        const child=spawn(exe,args,{detached:true,stdio:'ignore',windowsHide:false});
+        const spawnEnv=item.kind==='existing'
+          ?{...process.env,LOCALAPPDATA:personalChromeLocalAppData() || process.env.LOCALAPPDATA}
+          :process.env;
+        const child=spawn(exe,args,{env:spawnEnv,detached:true,stdio:'ignore',windowsHide:false});
         child.once('error',reject);child.once('spawn',()=>{
           if(created){
             const owned=created;bridges.set(pid,owned);created=null;
@@ -1251,7 +1255,10 @@ export async function openChrome(input,port){
     }
     if(monitorIdentities().find(c=>c.id===channel.id)?.yt!==channel.yt || saved(channel).revision!==settings.revision || (profile && profileRecord(profile.key).revision!==profile.revision))throw conflict();
     await new Promise((resolve,reject)=>{
-      const child=spawn(exe,args,{detached:true,stdio:'ignore',windowsHide:false});
+      const spawnEnv=settings.mode==='existing'
+        ?{...process.env,LOCALAPPDATA:personalChromeLocalAppData() || process.env.LOCALAPPDATA}
+        :process.env;
+      const child=spawn(exe,args,{env:spawnEnv,detached:true,stdio:'ignore',windowsHide:false});
       child.once('error',reject);child.once('spawn',()=>{
         if(created){
           const owned=created;bridges.set(resolvedProfileId,owned);created=null;

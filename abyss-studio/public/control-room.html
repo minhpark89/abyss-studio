@@ -557,12 +557,35 @@
 </section>
 <section id="posting" hidden>
   <article class="card">
-    <label for="post-episode">Chọn tập</label>
-    <select id="post-episode"></select>
+    <div class="post-topbar">
+      <div class="post-picker-wrap">
+        <label for="post-episode">Chọn tập</label>
+        <select id="post-episode"></select>
+      </div>
+      <div class="post-sync-actions">
+        <button type="button" id="post-auto-sync" title="Tự quét các tập đã render xong trong production/episodes/ và nạp vào Gói đăng">↻ Đồng bộ Gói đăng</button>
+      </div>
+    </div>
     <p id="post-empty" class="sub" role="status"></p>
     <div id="post-content" hidden>
       <a id="post-existing" class="text-link" hidden>Mở gói đăng của tập →</a>
       <div id="post-package" hidden>
+        <div id="post-hybrid-bar" class="post-hybrid-bar">
+          <div class="post-hybrid-status">
+            <span id="post-draft-badge" class="badge">Chưa đẩy Nháp</span>
+            <small id="post-draft-note" class="sub">API chỉ đẩy Nháp Riêng tư (private) — không bao giờ tự công khai.</small>
+          </div>
+          <div class="post-hybrid-actions">
+            <button type="button" id="post-upload-draft" class="btn-primary">Đẩy Nháp YouTube (API · Riêng tư)</button>
+            <button type="button" id="post-grant-upload" hidden>Cấp quyền Đẩy Nháp (Private)</button>
+            <button type="button" id="post-open-chrome-studio">Mở Studio (Chrome kênh)</button>
+            <a id="post-open-draft-link" class="text-link" target="_blank" rel="noopener noreferrer" hidden>Sửa Nháp trên Studio ↗</a>
+          </div>
+          <div id="post-upload-progress" class="post-upload-progress" hidden>
+            <span id="post-upload-progress-text" class="sub">Đang tải Nháp lên YouTube…</span>
+            <div class="meter"><i id="post-upload-progress-fill" style="width:0%"></i></div>
+          </div>
+        </div>
         <div class="post-copy"><label for="post-title">Tiêu đề YouTube</label><button type="button" data-copy="post-title">Chép tiêu đề</button></div>
         <input id="post-title" readonly>
         <div class="post-copy"><label for="post-description">Mô tả YouTube</label><button type="button" data-copy="post-description">Chép mô tả</button></div>

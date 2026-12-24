@@ -143,7 +143,7 @@ test('End-to-end Hub <-> Worker heartbeat, Universal Handoff CAS dedup push/pull
     git('reset', '--hard', commit1);
 
     const updaterScript = path.join(studioRoot, 'scripts/update_app.py');
-    const updaterEnv = {...process.env, ABYSS_DATA_DIR: updaterData};
+    const updaterEnv = {...process.env, ABYSS_DATA_DIR: updaterData, ABYSS_TEST_ACTIVE_SESSIONS: '[]'};
 
     // 6a. Active render job defers update safely
     const activeDir = path.join(updaterData, 'data/active-render-jobs');
@@ -156,6 +156,16 @@ test('End-to-end Hub <-> Worker heartbeat, Universal Handoff CAS dedup push/pull
     assert.equal(deferred.status, 0);
     assert.equal(git('rev-parse', 'HEAD'), commit1, 'Must NOT advance HEAD while active render job is running');
     fs.rmSync(path.join(activeDir, 'rb013.json'));
+
+    // 6a2. Active interactive Codex / Roblox session defers graceful update safely
+    const deferredCodex = spawnSync('python', [
+      '-X', 'utf8', updaterScript, '--repo-root', repoDir, '--target', commit2,
+      '--graceful', '--on-start', '--skip-setup', '--allow-custom-origin',
+    ], {encoding: 'utf8', env: {...updaterEnv, ABYSS_TEST_ACTIVE_SESSIONS: JSON.stringify([{pid: 99999, name: 'codex.exe'}])}});
+    assert.equal(deferredCodex.status, 0);
+    assert.equal(git('rev-parse', 'HEAD'), commit1, 'Must NOT advance HEAD while active Codex session is running');
+    const codexReport = JSON.parse(fs.readFileSync(path.join(updaterData, 'data/last-update-result.json'), 'utf8'));
+    assert.equal(codexReport.status, 'deferred_active_session');
 
     // 6b. Failed healthcheck triggers automatic rollback to commit1
     const rolled = spawnSync('python', [
