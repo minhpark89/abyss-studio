@@ -64,6 +64,47 @@ function Read-ReleaseVersion([string]$studioDir) {
   return 'unknown'
 }
 
+# PowerShell 5.1-safe native runner: keeps $ErrorActionPreference='Continue' while running
+# git/npm/node/powershell so harmless stderr progress/warnings never throw NativeCommandError,
+# while still failing strictly on non-zero exit codes.
+function Invoke-Native {
+  param(
+    [Parameter(Mandatory)][string]$Exe,
+    [string[]]$Arguments = @(),
+    [switch]$Capture,
+    [switch]$StdoutOnly,
+    [switch]$Quiet,
+    [string]$FailMessage = ''
+  )
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    $global:LASTEXITCODE = 0
+    if ($Capture) {
+      $lines = if ($StdoutOnly) {
+        @(& $Exe @Arguments 2>$null | ForEach-Object { "$_" })
+      } else {
+        @(& $Exe @Arguments 2>&1 | ForEach-Object { "$_" })
+      }
+      $code = $LASTEXITCODE
+      if ($code -ne 0 -and $FailMessage) { throw "$FailMessage (exit $code)" }
+      return [PSCustomObject]@{ ExitCode = $code; Lines = $lines; Text = ($lines -join "`n").Trim() }
+    } elseif ($Quiet) {
+      & $Exe @Arguments 2>&1 | Out-Null
+      $code = $LASTEXITCODE
+      if ($code -ne 0 -and $FailMessage) { throw "$FailMessage (exit $code)" }
+      return $code
+    } else {
+      & $Exe @Arguments 2>&1 | ForEach-Object { Write-Host "$_" }
+      $code = $LASTEXITCODE
+      if ($code -ne 0 -and $FailMessage) { throw "$FailMessage (exit $code)" }
+      return $code
+    }
+  } finally {
+    $ErrorActionPreference = $prevEap
+  }
+}
+
 Write-Host "=== Abyss Studio · Upgrade-Node (1-Command Standard Sync) ===" -ForegroundColor Cyan
 Write-Host "Repo   : $repoRoot"
 Write-Host "Mode   : $(if ($env:ABYSS_ROLE) { $env:ABYSS_ROLE } else { 'standalone' }) | LOCALAPPDATA=$env:LOCALAPPDATA"
@@ -88,16 +129,17 @@ if (-not (Test-Path -LiteralPath (Join-Path $repoRoot '.git'))) {
 
 Push-Location $repoRoot
 try {
-  $beforeSha = (git rev-parse --short HEAD).Trim()
+  $beforeSha = (Invoke-Native -Exe 'git' -Arguments @('rev-parse', '--short', 'HEAD') -Capture -StdoutOnly -FailMessage 'Khong doc duoc git HEAD').Text
   $beforeVer = Read-ReleaseVersion $studio
-  git fetch --tags origin 2>&1 | Out-Null
-  $remoteSha = (git rev-parse --short origin/main).Trim()
+  [void](Invoke-Native -Exe 'git' -Arguments @('fetch', '--tags', '--quiet', 'origin') -Quiet -FailMessage 'git fetch origin that bai')
+  $remoteSha = (Invoke-Native -Exe 'git' -Arguments @('rev-parse', '--short', 'origin/main') -Capture -StdoutOnly -FailMessage 'Khong doc duoc origin/main').Text
   Write-Host "Hien tai: v$beforeVer ($beforeSha) -> GitHub origin/main: $remoteSha" -ForegroundColor Cyan
 
+  $statusRes = Invoke-Native -Exe 'git' -Arguments @('status', '--porcelain') -Capture -StdoutOnly -FailMessage 'git status that bai'
   $dirtyApp = @(
-    git status --porcelain | Where-Object {
-      $p = $_.Substring(3).Trim()
-      $p -and ($p -notlike 'abyss-studio/production/*') -and ($p -notlike 'abyss-studio/data/*') -and ($p -notlike 'codex-video-factory/production/*')
+    $statusRes.Lines | Where-Object {
+      $_.Length -ge 4 -and ($p = $_.Substring(3).Trim()) -and
+      ($p -notlike 'abyss-studio/production/*') -and ($p -notlike 'abyss-studio/data/*') -and ($p -notlike 'codex-video-factory/production/*')
     }
   )
   if ($dirtyApp.Count -gt 0) {
@@ -153,12 +195,11 @@ try {
 
   # 7. Keo ma moi tu GitHub
   if ($beforeSha -ne $remoteSha) {
-    git pull --ff-only origin main
-    if ($LASTEXITCODE -ne 0) { throw 'git pull --ff-only that bai.' }
+    [void](Invoke-Native -Exe 'git' -Arguments @('pull', '--ff-only', 'origin', 'main') -FailMessage 'git pull --ff-only that bai.')
   } else {
     Write-Host "Ma nguon da o ban moi nhat ($beforeSha)." -ForegroundColor Green
   }
-  $afterSha = (git rev-parse --short HEAD).Trim()
+  $afterSha = (Invoke-Native -Exe 'git' -Arguments @('rev-parse', '--short', 'HEAD') -Capture -StdoutOnly -FailMessage 'Khong doc duoc git HEAD sau pull').Text
   $afterVer = Read-ReleaseVersion $studio
 
   # 8. Chi cai lai node_modules khi lock doi hoac thieu goi cot loi (0 loi EBUSY vi electron da tat)
@@ -168,11 +209,9 @@ try {
     Write-Host "Dang dong bo thu vien Node (npm ci)..." -ForegroundColor Cyan
     Push-Location $studio
     try {
-      & npm.cmd ci --no-audit --no-fund
-      if ($LASTEXITCODE -ne 0) { throw 'npm ci that bai.' }
+      [void](Invoke-Native -Exe 'npm.cmd' -Arguments @('ci', '--no-audit', '--no-fund') -FailMessage 'npm ci that bai.')
       if (-not (Test-Path -LiteralPath $electronExe)) {
-        & node .\node_modules\electron\install.js
-        if ($LASTEXITCODE -ne 0) { throw 'Khong tai duoc electron.exe.' }
+        [void](Invoke-Native -Exe 'node' -Arguments @('.\node_modules\electron\install.js') -FailMessage 'Khong tai duoc electron.exe.')
       }
       Set-Content -LiteralPath $lockStamp -Value $lockHash -Encoding Ascii
     } finally { Pop-Location }
@@ -190,7 +229,7 @@ if (-not $NoRestart) {
     Start-Process -FilePath $nodeExe -ArgumentList 'scripts\muse-gateway.mjs' -WorkingDirectory $studio -WindowStyle Hidden
   } else {
     Write-Host "Dang mo lai Abyss Desktop (Open-Muse-API.ps1)..." -ForegroundColor Cyan
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $studio 'Open-Muse-API.ps1')
+    [void](Invoke-Native -Exe 'powershell.exe' -Arguments @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $studio 'Open-Muse-API.ps1')) -FailMessage 'Khong khoi dong lai duoc Open-Muse-API.ps1.')
   }
 
   $ok = $false
