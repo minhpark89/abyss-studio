@@ -44,6 +44,7 @@ import {museJobs,proxyMedia} from './lib/muse-api-jobs.js';
 import {apiJSON} from './lib/muse-api-client.js';
 import {addMuseAccount,manageMuseAccount,setVideoRouting,bulkImportMuseAccounts,bulkSetVideoRouting,autoPauseHighQuotaAccounts,bulkCheckMuseAccounts,bulkRefreshMuseQuotas} from './lib/muse-accounts.js';
 import {syncPostingShelf,syncAllPostingShelves,getPostingStatus,startPrivateDraftUpload} from './lib/posting-shelf.js';
+import {handlePublishRoute} from './lib/publishing/publish-routes.js';
 import {getMuseProxyStatus,saveMuseProxy,testMuseProxy} from './lib/muse-proxy.js';
 import {channelBoard} from './lib/channel-board.js';
 import {channelManager} from './lib/channel-manager.js';
@@ -616,6 +617,9 @@ const server=http.createServer(async(req,res)=>{
     }
     return json(res,{error:'Phương thức không hợp lệ.'},405);
   }
+  if(route.startsWith('/api/publish/')){
+    return await handlePublishRoute(req,res,route,{json,file,server});
+  }
   if(route==='/api/packaging/audit'||route==='/api/voice/qa'){
     authorizeFleetRequest(req,{activeRole:role});
     let input={};
@@ -787,7 +791,7 @@ const server=http.createServer(async(req,res)=>{
   if(/^\/production\/channels\/[a-z0-9-]+\/day-count\/season-\d{2}\/episode-\d{2}\/proposal\.html$/.test(route))
     return file(req,res,path.join(dataRoot,route.slice(1)));
   if(['/control-room','/control-room/'].includes(route))return file(req,res,path.join(root,'public/control-room.html'));
-  if(['/control-room.css','/control-room.js','/channel-manager-ui.js','/daily-plan.js','/fleet-panel.js','/radar-autopilot.js','/command-palette.js','/inbox-review.js','/observability.js','/published-media-ui.js','/app-controls.css','/tokens.css','/sse-client.js','/ui-icons.svg'].includes(route))return file(req,res,path.join(root,'public',route.slice(1)));
+  if(['/control-room.css','/control-room.js','/channel-manager-ui.js','/daily-plan.js','/fleet-panel.js','/radar-autopilot.js','/command-palette.js','/inbox-review.js','/observability.js','/published-media-ui.js','/posting-hub.js','/posting-hub.css','/app-controls.css','/tokens.css','/sse-client.js','/ui-icons.svg','/favicon.svg','/channel-covers.svg'].includes(route))return file(req,res,path.join(root,'public',route.slice(1)));
   if(route.startsWith('/vendor/')){
    const target=path.resolve(root,'public',decodeURIComponent(route.slice(1))),relative=path.relative(path.join(root,'public/vendor'),target);
    if(relative.startsWith('..')||path.isAbsolute(relative)||!['.js','.mjs','.css','.map','.woff2'].includes(path.extname(target).toLowerCase()))return json(res,{error:'Tệp vendor không hợp lệ.'},403);

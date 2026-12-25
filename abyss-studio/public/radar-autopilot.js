@@ -342,12 +342,14 @@ export function mountRadarAutopilot({getChannel, switchChannel, channelManagerUI
   async function refreshPortfolio() {
     if (!portfolioSection) return;
     try {
-      const [res] = await Promise.all([
+      const [res, dotsData] = await Promise.all([
         fetch('/api/autopilot/portfolio', {cache: 'no-store'}),
+        fetch('/api/publish/calendar-dots', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null),
         refreshSchedulerStatus(false),
       ]);
       if (!res.ok) throw new Error(`Không đọc được bảng quản lý đa kênh (${res.status})`);
       const data = await res.json();
+      data._calendarDots = dotsData?.byChannel || {};
       latestPortfolioData = data;
       renderPortfolio(data);
     } catch (err) {
@@ -444,15 +446,28 @@ export function mountRadarAutopilot({getChannel, switchChannel, channelManagerUI
     // 7-day publishing calendar
     if (calEl) {
       const days = data.calendar_7d || [];
+      const dotsByChannel = data._calendarDots || {};
+      const PLAT_SHORT = {youtube: 'YT', facebook_reels: 'FB', facebook_profile_reels: 'FB+', tiktok: 'TT', instagram_reels: 'IG'};
+      const PLAT_NAME = {youtube: 'YouTube', facebook_reels: 'Facebook Page', facebook_profile_reels: 'Facebook Cá nhân', tiktok: 'TikTok', instagram_reels: 'Instagram Reels'};
+      const ST_LABEL = {published: 'Đã đăng', draft: 'Đã tạo Nháp', scheduled: 'Đã lên lịch', pending: 'Chưa đẩy'};
       morphHTML(calEl, days.map(day => {
         const slotsHtml = (day.items || []).length
           ? day.items.map(slot => {
               const dotCls = slot.readiness === 'ready_to_post' ? 'is-ready'
                 : slot.readiness === 'ready_review' ? 'is-review' : 'is-work';
               const nodeLbl = NODE_LABELS[slot.assignedNode] || slot.assignedNode || 'Laptop';
+              const chDots = dotsByChannel[slot.id] || dotsByChannel[slot.slug];
+              const plats = chDots?.platforms?.length ? chDots.platforms : ['youtube', 'facebook_reels', 'tiktok'];
+              const latest = chDots?.latestByPlatform || {};
+              const dotsHtml = `<span class="cm2-cal-dots" aria-label="Trạng thái đa nền tảng">${plats.map(p => {
+                const st = latest[p] || 'pending';
+                const pCls = st === 'published' ? 'is-pub' : (st === 'draft' || st === 'scheduled') ? 'is-draft' : 'is-pend';
+                return `<i class="cm2-plat-dot ${pCls}" title="${esc((PLAT_NAME[p] || p) + ': ' + (ST_LABEL[st] || st))}">${esc(PLAT_SHORT[p] || p)}</i>`;
+              }).join('')}</span>`;
               return `<button type="button" class="cm2-cal-slot" data-color="${esc(slot.color || 'sea')}" data-pf-open="${esc(slot.id)}" data-pf-hash="${slot.readiness === 'ready_to_post' ? 'posting' : 'overview'}" title="${esc(slot.title + ' · ' + slot.slotLabel + ' · ' + slot.readinessLabel)}">
                 <span class="cm2-cal-slot-top"><i class="cm2-dot ${dotCls}"></i><strong>${esc(slot.title)}</strong></span>
                 <span class="cm2-cal-slot-meta"><span>${esc(slot.slotLabel)}</span><em>${esc(nodeLbl)}</em></span>
+                ${dotsHtml}
               </button>`;
             }).join('')
           : '<span class="cm2-cal-empty">Trống lịch</span>';

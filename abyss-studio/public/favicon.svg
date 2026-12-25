@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <linearGradient id="f-bg" x1="2" y1="1" x2="30" y2="31" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#152B36"/>
+      <stop offset="52%" stop-color="#0B131C"/>
+      <stop offset="100%" stop-color="#060A10"/>
+    </linearGradient>
+    <linearGradient id="f-rim" x1="3" y1="2" x2="29" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8FF5D6" stop-opacity="0.62"/>
+      <stop offset="55%" stop-color="#38BDF8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#818CF8" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="f-ring" x1="6" y1="5" x2="26" y2="27" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#99F6E4"/>
+      <stop offset="52%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+    <linearGradient id="f-prism-top" x1="12" y1="9.5" x2="22" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E6FFF8"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="f-prism-bot" x1="12.5" y1="16" x2="22" y2="22.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="30" height="30" rx="8" fill="url(#f-bg)" stroke="url(#f-rim)" stroke-width="1.2"/>
+  <g stroke="url(#f-ring)" stroke-width="1.9" stroke-linecap="round">
+    <path d="M7.6 10.2A10.2 10.2 0 0 1 24.4 10.2"/>
+    <path d="M26.0 14.3A10.2 10.2 0 0 1 15.6 26.2"/>
+    <path d="M11.2 25.0A10.2 10.2 0 0 1 6.1 13.5"/>
+  </g>
+  <path d="M13 10.7C13 9.8 14 9.2 14.8 9.7L22.3 15.1C22.9 15.5 22.9 16.5 22.3 16.9L14.8 22.3C14 22.8 13 22.2 13 21.3V10.7Z" fill="url(#f-prism-bot)"/>
+  <path d="M13 10.7C13 9.8 14 9.2 14.8 9.7L22.3 15.1C22.7 15.4 22.8 15.7 22.8 16H13V10.7Z" fill="url(#f-prism-top)"/>
+</svg>

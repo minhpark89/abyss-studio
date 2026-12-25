@@ -54,12 +54,13 @@ async function isStudioBackendFresh(){
    if(rel.version&&rt.version!==rel.version)return false;
    if(rel.serverMtimeMs&&rt.serverMtimeMs&&rt.serverMtimeMs<rel.serverMtimeMs)return false;
   }
-  // Also confirm key v1.5+ endpoints are mounted (catches pre-versioned legacy daemons)
-  const [catOk,schedOk]=await Promise.all([
+  // Also confirm key v1.6+ endpoints are mounted (catches pre-versioned / stale legacy daemons)
+  const [catOk,schedOk,pubOk]=await Promise.all([
    reachable(studioOrigin+'/api/studio/channels/catalog'),
    reachable(studioOrigin+'/api/scheduler/status'),
+   reachable(studioOrigin+'/api/publish/vault/status'),
   ]);
-  if(!catOk||!schedOk)return false;
+  if(!catOk||!schedOk||!pubOk)return false;
  }
  return true;
 }

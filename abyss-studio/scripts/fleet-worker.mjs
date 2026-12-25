@@ -96,10 +96,48 @@ async function maybeApplyRollingUpdate(target, activeJobs) {
 }
 
 export function detectCapabilities(telemetry) {
-  const caps = ['codex', 'qa', 'radar', 'review-media', 'scheduler', `node:${nodeId}`];
+  const caps = ['codex', 'qa', 'radar', 'review-media', 'scheduler', 'publish', `node:${nodeId}`];
   const gpu = telemetry?.gpu || {};
   if (gpu.name || gpu.vram_total_mb) caps.push('gpu:nvenc');
   if (Number(gpu.vram_total_mb || 0) >= 8000) caps.push('vram:8gb+');
+  // Advertise local dedicated draft_only Chrome profiles (both dedicated/*.json and legacy settings/*.json) & DPAPI Social Vaults
+  try {
+    const localAppData = process.env.LOCALAPPDATA || '';
+    if (localAppData) {
+      const chromeBase = path.join(localAppData, 'AbyssStudio', 'ChannelChrome');
+      const pushProfileCap = rawId => {
+        const clean = String(rawId || '').trim().toLowerCase();
+        if (!clean || clean.startsWith('pc-chrome-')) return;
+        const cap = `chrome-profile:${clean}`;
+        if (!caps.includes(cap)) caps.push(cap);
+      };
+      const dedDir = path.join(chromeBase, 'dedicated');
+      if (fs.existsSync(dedDir)) {
+        for (const ent of fs.readdirSync(dedDir, {withFileTypes: true})) {
+          if (!ent.isFile() || !ent.name.endsWith('.json')) continue;
+          try {
+            const rec = JSON.parse(fs.readFileSync(path.join(dedDir, ent.name), 'utf8'));
+            if (rec?.codexAutomation === 'draft_only') pushProfileCap(ent.name.slice(0, -5));
+          } catch {}
+        }
+      }
+      const legacyDir = path.join(chromeBase, 'settings');
+      if (fs.existsSync(legacyDir)) {
+        for (const ent of fs.readdirSync(legacyDir, {withFileTypes: true})) {
+          if (!ent.isFile() || !ent.name.endsWith('.json')) continue;
+          try {
+            const rec = JSON.parse(fs.readFileSync(path.join(legacyDir, ent.name), 'utf8'));
+            if (rec?.mode === 'dedicated' && !rec?.deletedDedicated && rec?.codexAutomation === 'draft_only') {
+              pushProfileCap(rec.dedicatedId || ent.name.slice(0, -5));
+            }
+          } catch {}
+        }
+      }
+      const vaultRoot = path.join(localAppData, 'AbyssStudio', 'SocialVault');
+      if (fs.existsSync(path.join(vaultRoot, 'meta'))) caps.push('social-vault:meta');
+      if (fs.existsSync(path.join(vaultRoot, 'tiktok'))) caps.push('social-vault:tiktok');
+    }
+  } catch {}
   if (process.env.ABYSS_CAPABILITIES) {
     for (const c of process.env.ABYSS_CAPABILITIES.split(',')) {
       const t = c.trim().toLowerCase();
@@ -290,6 +328,48 @@ export async function executeJob(job) {
       liveApi: payload.liveApi !== false,
     });
     return {kind, executed_by: nodeId, ...out};
+  }
+
+  if (kind === 'publish_destination') {
+    const [{casStore}, {executePublishBatch}] = await Promise.all([
+      import('../lib/cas-store.js'),
+      import('../lib/publishing/publish-dispatcher.js'),
+    ]);
+    let localMediaPath = '';
+    const casSha = String(payload.cas_sha256 || '').trim().toLowerCase();
+    if (casSha && /^[a-f0-9]{64}$/.test(casSha)) {
+      let blobPath = await casStore.ensureLocal(casSha);
+      if (!blobPath) {
+        const res = await fetch(`${hubUrl}/api/cas/${casSha}`, {
+          headers: {Authorization: 'Bearer ' + getOrCreateFleetToken()},
+          signal: AbortSignal.timeout(180000),
+        });
+        if (!res.ok || !res.body) throw new Error(`Không tải được media CAS ${casSha.slice(0, 12)} từ Hub (HTTP ${res.status}).`);
+        const {Readable} = await import('node:stream');
+        await casStore.putStream(casSha, Readable.fromWeb(res.body));
+        blobPath = await casStore.ensureLocal(casSha);
+      }
+      if (blobPath) {
+        const fleetDir = path.join(data, 'publish-cache', 'fleet');
+        fs.mkdirSync(fleetDir, {recursive: true});
+        const rawExt = path.extname(String(payload.media_file_name || '.mp4')).toLowerCase();
+        const ext = /^\.(mp4|mov|webm|mkv)$/.test(rawExt) ? rawExt : '.mp4';
+        const materialized = path.join(fleetDir, `${casSha.slice(0, 16)}${ext}`);
+        if (!fs.existsSync(materialized)) fs.copyFileSync(blobPath, materialized);
+        localMediaPath = path.relative(dataRoot, materialized).replace(/\\/g, '/');
+      }
+    }
+    const item = payload.item || {destinationId: payload.destination?.id, mode: 'manual'};
+    const out = await executePublishBatch({
+      channel: payload.channel || job.channel_slug,
+      episode: payload.episode || job.episode || '',
+      mediaPath: localMediaPath || payload.mediaPath || '',
+      master: payload.master || {},
+      items: [item],
+      forceLocal: true,
+      dryRun: payload.dryRun === true,
+    });
+    return {kind, executed_by: nodeId, cas_sha256: casSha, ...out};
   }
 
   return {

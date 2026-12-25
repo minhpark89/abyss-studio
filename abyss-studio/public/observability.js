@@ -332,13 +332,13 @@ export function mountObservability({getChannel} = {}) {
     if (document.getElementById('abyss-live-rail')) return;
     const wrap = document.createElement('div');
     wrap.id = 'abyss-live-rail';
-    wrap.className = 'live-rail-wrap';
+    wrap.className = 'live-rail-wrap is-compact';
     wrap.innerHTML = `
       <div class="live-drawer" id="abyss-trace-drawer" hidden>
         <div class="live-drawer-head">
-          <strong>Agent Trace · OTel Spans · Quick Steering</strong>
+          <strong>Trạng thái &amp; Chỉ đạo nhanh</strong>
           <div class="pf-toolbar">
-            <button type="button" id="drawer-refresh">Làm mới Trace</button>
+            <button type="button" id="drawer-refresh">Làm mới</button>
             <button type="button" id="drawer-close">Thu gọn (Ctrl+J)</button>
           </div>
         </div>
@@ -349,22 +349,24 @@ export function mountObservability({getChannel} = {}) {
         <form id="drawer-quick-steer" class="drawer-steer-bar">
           <input id="ds-ch" placeholder="Kênh (vd: robolox)" required>
           <input id="ds-ep" placeholder="Tập (vd: RB013)" required>
-          <input id="ds-msg" placeholder="Chỉ đạo nhanh 1 dòng (Steering) bơm vào lượt Codex tiếp theo…" required>
-          <button type="submit" class="btn-primary">Gửi Steering</button>
+          <input id="ds-msg" placeholder="Chỉ đạo nhanh 1 dòng bơm vào lượt Codex tiếp theo…" required>
+          <button type="submit" class="btn-primary">Gửi chỉ đạo</button>
         </form>
       </div>
       <div class="live-status-bar" id="abyss-status-bar" role="region" aria-label="Thanh trạng thái trực tiếp">
-        <button type="button" class="rail-pill" id="rail-toggle-drawer"><span class="rail-dot"></span> <b>Trace &amp; Steering</b> <kbd>Ctrl+J</kbd></button>
-        <span class="rail-sep">·</span>
-        <span class="rail-metric">GPU: <b id="rail-gpu">—</b></span>
-        <span class="rail-sep">·</span>
-        <span class="rail-metric">Pool Codex: <b id="rail-pool">0</b></span>
-        <span class="rail-sep">·</span>
-        <span class="rail-metric">Jobs: <b id="rail-jobs-count">0</b></span>
-        <span class="rail-sep">·</span>
-        <a class="rail-link" href="#inbox">Chờ duyệt: <b id="rail-pending-count">0</b></a>
-        <span class="rail-spacer"></span>
-        <span class="rail-hint"><kbd>Ctrl+K</kbd> Bảng lệnh</span>
+        <button type="button" class="rail-pill" id="rail-toggle-drawer" aria-expanded="false" title="Mở / thu gọn Trace &amp; trạng thái máy (Ctrl+J)"><span class="rail-dot"></span> <b>Trace</b> <kbd>Ctrl+J</kbd></button>
+        <div class="rail-details-strip" id="rail-details-strip">
+          <span class="rail-sep">·</span>
+          <span class="rail-metric">GPU: <b id="rail-gpu">—</b></span>
+          <span class="rail-sep">·</span>
+          <span class="rail-metric">Pool: <b id="rail-pool">0</b></span>
+          <span class="rail-sep">·</span>
+          <span class="rail-metric">Jobs: <b id="rail-jobs-count">0</b></span>
+          <span class="rail-sep">·</span>
+          <a class="rail-link" href="#inbox">Chờ duyệt: <b id="rail-pending-count">0</b></a>
+          <span class="rail-spacer"></span>
+          <span class="rail-hint"><kbd>Ctrl+K</kbd> Bảng lệnh</span>
+        </div>
       </div>
     `;
     document.body.appendChild(wrap);
@@ -374,6 +376,8 @@ export function mountObservability({getChannel} = {}) {
       drawerOpen = !drawerOpen;
       const d = document.getElementById('abyss-trace-drawer');
       if (d) d.hidden = !drawerOpen;
+      wrap.classList.toggle('is-compact', !drawerOpen);
+      document.getElementById('rail-toggle-drawer')?.setAttribute('aria-expanded', String(drawerOpen));
       if (drawerOpen) refreshDrawer();
     };
     document.getElementById('rail-toggle-drawer')?.addEventListener('click', toggle);

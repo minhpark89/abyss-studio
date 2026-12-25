@@ -32,6 +32,7 @@ const {mountChannelManagerUI}=await import('./channel-manager-ui.js').catch(()=>
 const {mountCommandPalette}=await import('./command-palette.js').catch(()=>({mountCommandPalette:()=>({open:()=>{}})}));
 const {mountInboxAndReview}=await import('./inbox-review.js').catch(()=>({mountInboxAndReview:()=>({refreshInbox:()=>{},refreshReview:()=>{}})}));
 const {mountObservability}=await import('./observability.js').catch(()=>({mountObservability:()=>({refreshFleetObservability:()=>{},refreshSceneDag:()=>{},refreshDrawer:()=>{},toggleDrawer:()=>{}})}));
+const {mountPostingHub}=await import('./posting-hub.js').catch(()=>({mountPostingHub:null}));
 const {onStudioEvent,getSseStatus,morphOptions}=await import('./sse-client.js').catch(()=>({
   onStudioEvent:()=>()=>{},
   getSseStatus:()=>({online:false}),
@@ -47,7 +48,9 @@ const bindingRequests=new Set(),bindingErrors=new Map(),syncRequests=new Set(),s
 const checkingTargets=new Set();
 const labels={public:'Công khai',scheduled:'YouTube đã lên lịch',ownerScheduled:'Chủ kênh đã lên lịch',private:'Riêng tư',unlisted:'Không công khai',archived:'Đã thấy trên feed',local:'Trong xưởng'};
 const steps={C0_brief:'Brief',C1_facts:'Dữ kiện',C2_script:'Kịch bản',C3_storyboard:'Storyboard',C4_preflight:'Kiểm đầu vào',C5_assets:'Tư liệu',C6_edit:'Dựng',C7_qc:'Kiểm phim',C8_delivery:'Bàn giao'};
-const pages={chrome:'Chrome & proxy',fleet:'Đội máy (Fleet)',portfolio:'Quản lý đa kênh & Lịch đăng',inbox:'Hộp thư Duyệt (HITL)',review:'Phòng duyệt Frame.io',analytics:'Phân tích YouTube',overview:'Tổng quan kênh',library:'Kho video',posting:'Gói đăng tay',pipeline:'Quy trình & Tự tối ưu',radar:'Radar Key & Niche',plan:'Kế hoạch hằng ngày'};
+const pages={chrome:'Chrome & Proxy',fleet:'Đội máy 2 PC',portfolio:'Quản lý đa kênh & Lịch đăng',inbox:'Hộp thư duyệt',review:'Phòng duyệt video',analytics:'Phân tích YouTube',overview:'Tổng quan kênh',library:'Kho video',posting:'Đăng đa nền tảng',pipeline:'Quy trình & Tự động',radar:'Radar chủ đề',plan:'Kế hoạch hằng ngày'};
+const globalViews=new Set(['portfolio','fleet','inbox','chrome']);
+const systemViews=new Set(['pipeline','radar','plan','chrome','fleet']);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n===null||n===undefined?'—':new Intl.NumberFormat('vi-VN').format(n);
 const date=(t,clock=true)=>t && Number.isFinite(Date.parse(t))?new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',...(clock?{hour:'2-digit',minute:'2-digit'}:{})}).format(new Date(t)):'Chưa xác định';
@@ -199,8 +202,26 @@ async function olderFieldnotesPackage(episode){
     covers:(pack.thumbnails || []).map(t=>indexed?.thumbnails?.[t.path] || t.path),
     captions:indexed?.captions?[indexed.captions]:[]};
 }
+const postingHub=mountPostingHub?mountPostingHub({
+  getDoc:()=>doc,
+  getChannel:()=>channel,
+  reloadMonitor:force=>load(force),
+  renderActions,
+  olderFieldnotesPackage,
+  dateFmt:date,
+  onNavigate:view=>{location.hash=view;},
+}):null;
 let postingVersion='';
 async function posting(){
+  if(postingHub){await postingHub.render(doc);return;}
+  if(!$('op-stale-banner')){
+    const banner=document.createElement('div');
+    banner.id='op-stale-banner';
+    banner.setAttribute('role','alert');
+    banner.style.cssText='display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);color:#fde68a;font-size:13px;line-height:1.45;margin-bottom:10px;';
+    banner.innerHTML='<strong>Cần khởi động lại Abyss Studio:</strong><span>Máy chủ nền đang chạy phiên bản trước nên chưa nạp giao diện Đăng đa nền tảng v1.6. Hãy đóng app/server cũ rồi mở lại để bật đầy đủ nút kết nối &amp; đồng bộ đa kênh.</span>';
+    $('posting')?.querySelector('.op-shell')?.prepend(banner);
+  }
   const items=postingItems(), select=$('post-episode');
   const fromLink=location.hash.split('/')[1];
   const preferred=doc.channel.id==='abyss-fieldnotes'?doc.checkpoint?.episode:null;
@@ -361,6 +382,7 @@ async function refreshPostingHybridStatus(channelId, episode, pack){
     }
   }catch{}
 }
+if(!postingHub){
 $('post-auto-sync')?.addEventListener('click',async()=>{
   const chId=doc?.channel?.id || channel || $('channel')?.value;
   if(!chId)return;
@@ -377,7 +399,7 @@ $('post-auto-sync')?.addEventListener('click',async()=>{
   }catch(e){
     $('post-feedback').textContent=e.message;
   }finally{
-    btn.disabled=false;btn.textContent='↻ Đồng bộ Gói đăng';
+    btn.disabled=false;btn.textContent='Đồng bộ gói đăng';
   }
 });
 $('post-upload-draft')?.addEventListener('click',async()=>{
@@ -449,6 +471,7 @@ $('post-package').addEventListener('click',async event=>{
     field.focus();field.select();$('post-feedback').textContent='Nhấn Ctrl+C để chép phần đã chọn.';
   }
 });
+}
 function overview(){
   const rows=getRows(), cp=doc.checkpoint, publicRows=rows.filter(v=>v.status==='public'),scheduled=rows.filter(v=>['scheduled','ownerScheduled'].includes(v.status));
   const countViews=publicRows.filter(v=>v.views!=null),api=doc.observation.source==='api',stats=doc.statistics;
@@ -761,11 +784,15 @@ function navigate(){
   analyticsLink.hidden=!/^UC[\w-]{22}$/.test(youtubeId||'');
   if(analyticsLink.hidden)analyticsLink.removeAttribute('href');
   else analyticsLink.href='https://studio.youtube.com/channel/'+youtubeId+'/analytics/tab-overview/period-default';
-  $('sync').hidden=page==='radar';
+  $('sync').hidden=page==='radar' || globalViews.has(page);
+  const mainEl=document.querySelector('.shell > main');
+  if(mainEl)mainEl.toggleAttribute('data-global-view',globalViews.has(page));
+  const sysFold=$('side-system-fold');
+  if(sysFold && systemViews.has(page))sysFold.open=true;
   for(const key of Object.keys(pages))$(key).hidden=key!==page;
   for(const n of document.querySelectorAll('[data-view]'))n.setAttribute('aria-current',n.dataset.view===page?'page':'false');
   if(page!=='analytics')analyticsConsent(null);
-  if(page!=='posting')$('post-preview').querySelector('video')?.pause();
+  if(page!=='posting'){postingHub?.pauseVideo();$('post-preview').querySelector('video')?.pause();}
   if(doc)({overview,portfolio:()=>radarAutopilot.refreshPortfolio(),inbox:()=>inboxReview.refreshInbox(),review:()=>inboxReview.refreshReview(),analytics:()=>{analytics();radarAutopilot.refreshAnalyticsGrowth();},library,posting,pipeline:()=>{pipeline();radarAutopilot.refreshWorkflowStudio(false);observability.refreshSceneDag();},radar:()=>{radar();radarAutopilot.refreshDailyRadar();},plan,fleet:()=>{fleetPanel.refresh();observability.refreshFleetObservability();},chrome:()=>manageChrome(doc.channel,false,expiredGrant(doc.observation.error))})[page]();
 }
 function mountGoogleRecovery(root) {
@@ -893,7 +920,7 @@ async function load(force=false){
     for(const link of document.querySelectorAll('[data-board-link]'))link.href=boardUrl+'#channels';
     for(const link of document.querySelectorAll('[data-youtube-settings]'))link.href=data.channel.yt?
       '/fieldnotes?'+new URLSearchParams({panel:'youtube',channel:data.channel.yt,workspace:channel})+'#yt-setup':'#analytics';
-    $('posting-tools').hidden=channel!=='abyss-fieldnotes';
+    if($('posting-tools'))$('posting-tools').hidden=channel!=='abyss-fieldnotes';
     channelStudio.hidden=false;
     sessionStorage.setItem('abyss:monitor:channel',channel);
     if(!new URLSearchParams(location.search).has('channel'))history.replaceState(null,'','?channel='+encodeURIComponent(channel)+location.hash);
@@ -950,7 +977,7 @@ $('channel').addEventListener('change',e=>{
   $('analytics').inert=true;$('analytics-state').textContent='Đang đọc kênh…';$('analytics-hint').textContent='';
   for(const id of ['analytics-identify','analytics-consent','analytics-period','analytics-report','analytics-public','analytics-retry','analytics-change'])$(id).hidden=true;
   $('analytics-feedback').textContent='';
-  postingVersion='';$('post-content').hidden=true;$('post-episode').replaceChildren();$('post-feedback').textContent='';$('post-empty').textContent='';
+  postingVersion='';postingHub?.reset();$('post-content').hidden=true;$('post-episode').replaceChildren();$('post-feedback').textContent='';$('post-empty').textContent='';
   $('post-preview').replaceChildren();
   $('channel-analytics').hidden=true;$('channel-analytics').removeAttribute('href');
   channelStudio.hidden=true;

@@ -26,7 +26,7 @@ try {
     }
     $progress=Invoke-RestMethod "$base/api/studio/fieldnotes"
     if ('D007' -notin $progress.episodes.id) { throw 'D007 missing' }
-    foreach ($path in @('/fieldnotes','/tokens.css','/ui-icons.svg','/fleet-panel.js','/radar-autopilot.js','/inbox-review.js','/observability.js','/command-palette.js','/api/fleet/overview','/api/fleet/accelerators','/api/daemon/overview','/api/daemon/failure-taxonomy','/api/growth/overview','/api/growth/gc-scan','/api/radar/evidence?keyword=deep+sea+creatures&offline=1','/api/registry','/api/registry/episodes','/dashboard/dashboard.js','/production/episodes/D007/full-v1/delivery/review.html','/production/episodes/SB09/delivery/review.html')) {
+    foreach ($path in @('/fieldnotes','/tokens.css','/ui-icons.svg','/favicon.svg','/posting-hub.js','/posting-hub.css','/fleet-panel.js','/radar-autopilot.js','/inbox-review.js','/observability.js','/command-palette.js','/api/publish/vault/status','/api/publish/calendar-dots','/api/fleet/overview','/api/fleet/accelerators','/api/daemon/overview','/api/daemon/failure-taxonomy','/api/growth/overview','/api/growth/gc-scan','/api/radar/evidence?keyword=deep+sea+creatures&offline=1','/api/registry','/api/registry/episodes','/dashboard/dashboard.js','/production/episodes/D007/full-v1/delivery/review.html','/production/episodes/SB09/delivery/review.html')) {
         $response=Invoke-WebRequest -UseBasicParsing -Uri ($base+$path)
         if ($response.StatusCode -ne 200) { throw $path }
         Write-Host "OK $path"

@@ -130,6 +130,38 @@ def check_shorts_antipatterns(path):
     return None
 
 
+def check_longform_episode_diversity(path, data_root):
+    """Run engine-long creative_guard immediately when Codex writes a pip-and-plunk episode.json."""
+    rel = path.as_posix().lower()
+    if path.name.lower() != "episode.json" or "/pip-and-plunk/specs/" not in rel:
+        return None
+    engine_dir = data_root / "production/channels/pip-and-plunk/engine-long"
+    if not (engine_dir / "creative_guard.py").is_file():
+        return None
+    try:
+        if str(engine_dir) not in sys.path:
+            sys.path.insert(0, str(engine_dir))
+        from creative_guard import audit_creative_diversity
+        from spec_loader import load_episode_spec
+
+        plan = load_episode_spec(path.parent)
+        res = audit_creative_diversity(plan)
+    except Exception as exc:
+        return f"Cảnh báo kiểm spec phim dài ({path.name}): {exc}"
+    if res.get("status") != "PASS":
+        issues = "; ".join(res.get("issues") or [])
+        block(
+            f"Spec phim dài {path.parent.name}/{path.name} VI PHẠM cổng chống lặp & cấu trúc viral "
+            f"(creative_guard): {issues}. Hãy đa dạng hóa primitive/biome/âm thanh và giữ bản thử ở Hồi 1 (xem VIRAL_PLAYBOOK.md).",
+            event="PostToolUse",
+            data_root=data_root,
+        )
+    warns = res.get("warnings") or []
+    if warns:
+        return "Gợi ý chuẩn hóa episode.json: " + " ".join(warns)
+    return None
+
+
 def main():
     payload = read_payload()
     code_root = find_code_root(payload.get("cwd"))
@@ -144,6 +176,9 @@ def main():
         suffix = path.suffix.lower()
         if suffix == ".json":
             validate_json_file(path, data_root)
+            note = check_longform_episode_diversity(path, data_root)
+            if note:
+                advisories.append(note)
         elif suffix == ".html":
             note = check_3d_modularity(path)
             if note:

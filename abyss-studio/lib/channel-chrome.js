@@ -1141,10 +1141,19 @@ function studioUrl(id){
   return 'https://studio.youtube.com/channel/'+id;
 }
 
+const ALLOWED_OPEN_TARGETS=new Set([
+  'studio','youtube','google','blank',
+  'meta-suite','facebook-reels','facebook-profile-reels','instagram','tiktok-studio',
+]);
+
 function resolveTargetUrl(target,channelYt){
   if(target==='studio')return studioUrl(channelYt);
   if(target==='youtube')return 'https://www.youtube.com/';
   if(target==='blank')return 'about:blank';
+  if(target==='meta-suite' || target==='facebook-reels')return 'https://business.facebook.com/latest/reels_composer';
+  if(target==='facebook-profile-reels')return 'https://www.facebook.com/reels/create';
+  if(target==='instagram')return 'https://www.instagram.com/';
+  if(target==='tiktok-studio')return 'https://www.tiktok.com/tiktokstudio/upload';
   return studioUrl(channelYt);
 }
 
@@ -1167,7 +1176,7 @@ export function studioLaunchStatus(params){
 export async function openChrome(input,port){
   if(process.env.ABYSS_BACKGROUND_CHANNEL)throw Error('Chủ kênh mở Chrome thủ công từ app.');
   const target=input.target || 'studio';
-  if(!['studio','youtube','google','blank'].includes(target))throw Error('Trang mở không hợp lệ.');
+  if(!ALLOWED_OPEN_TARGETS.has(target))throw Error('Trang mở không hợp lệ.');
 
   // Direct profileId mode (from unified inventory)
   if(input.profileId){
@@ -1373,13 +1382,20 @@ export async function closeChromeProfile(input={},options={}){
   };
 }
 
-export async function resolveCodexProfile(channelSlug,{processSnapshot=null}={}){
+export async function resolveCodexProfile(channelSlug,{processSnapshot=null,profileId=null}={}){
   const slug=String(channelSlug || '').trim();
   const channel=monitorIdentities().find(c=>c.id===slug);
   if(!channel)throw Object.assign(Error('Không tìm thấy kênh cho Codex Studio.'),{status:404});
 
+  const explicitProfileId=profileId?String(profileId).trim():'';
+  if(explicitProfileId && explicitProfileId.toLowerCase().startsWith('pc-chrome-')){
+    throw Object.assign(Error('Cấm sử dụng hồ sơ Chrome cá nhân của PC cho tự động hóa Codex.'),{status:403});
+  }
+
   const state=await chromeSettingsWithLive(slug,{fresh:true,processSnapshot});
-  const boundDedicated=state.inventory.find(p=>p.kind==='dedicated' && p.channelIds.includes(slug));
+  const boundDedicated=explicitProfileId
+    ?state.inventory.find(p=>p.id===explicitProfileId && p.kind==='dedicated')
+    :state.inventory.find(p=>p.kind==='dedicated' && p.channelIds.includes(slug));
   if(!boundDedicated || boundDedicated.codexAutomation!=='draft_only'){
     throw Object.assign(
       Error('Kênh chưa bật hồ sơ Chrome riêng chế độ Codex chỉ nháp (draft_only). Không được chạm hồ sơ Chrome cá nhân; hãy bật opt-in trong Control Room (#chrome).'),

@@ -4,8 +4,13 @@ const fs=require('node:fs');
 function icon(){
  return nativeImage.createFromPath(path.join(__dirname,'abyss-studio.png'));
 }
+function trayIcon(){
+ const trayPng=path.join(__dirname,'abyss-studio-tray.png');
+ const src=fs.existsSync(trayPng)?trayPng:path.join(__dirname,'abyss-studio.png');
+ return nativeImage.createFromPath(src).resize({width:24,height:24,quality:'best'});
+}
 function createTray({show,hide,quit}){
- const tray=new Tray(icon().resize({width:24,height:24,quality:'best'}));tray.setToolTip('Abyss Studio · Dịch vụ chạy nền');
+ const tray=new Tray(trayIcon());tray.setToolTip('Abyss Studio · Dịch vụ chạy nền');
  tray.setContextMenu(Menu.buildFromTemplate([
   {label:'Abyss Studio '+require('./release.json').version,enabled:false},
   {label:'Cập nhật Abyss Studio',enabled:fs.existsSync(path.resolve(__dirname,'../../Update.cmd')),click:async()=>{

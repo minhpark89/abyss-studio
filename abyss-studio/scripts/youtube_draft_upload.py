@@ -8,8 +8,10 @@ SAFETY INVARIANT:
 import json
 import mimetypes
 import os
+import random
 import re
 import sys
+import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -22,6 +24,7 @@ UPLOAD_VIDEO_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
 UPLOAD_THUMB_URL = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set"
 UPLOAD_CAPTION_URL = "https://www.googleapis.com/upload/youtube/v3/captions"
 CHUNK_BYTES = 8 * 1024 * 1024  # 8 MB chunks (required multiple of 256 KB)
+TRANSIENT_HTTP_CODES = {429, 500, 502, 503, 504}
 
 
 def emit(event):
@@ -127,11 +130,70 @@ def init_resumable_upload(token, metadata, file_size):
         raise youtube_account.GoogleError("Không kết nối được máy chủ tải lên của YouTube.") from None
 
 
-def upload_video_chunks(upload_url, video_path, file_size):
+def parse_range_offset(range_header):
+    """Parse Google Resumable Upload `Range: bytes=0-<last>` header into next byte offset (`last + 1`)."""
+    if not range_header:
+        return None
+    match = re.search(r"bytes\s*=\s*(\d+)\s*-\s*(\d+)", str(range_header), re.IGNORECASE)
+    if not match:
+        return None
+    end_byte = int(match.group(2))
+    return end_byte + 1
+
+
+def retry_delay_seconds(attempt, retry_after_header=None):
+    """Compute exponential backoff with jitter, honoring Retry-After when supplied."""
+    if retry_after_header:
+        try:
+            ra = float(str(retry_after_header).strip())
+            if ra > 0:
+                return min(60.0, ra)
+        except ValueError:
+            pass
+    base = min(32.0, float(2 ** max(0, attempt)))
+    return round(base * random.uniform(0.75, 1.25), 3)
+
+
+def probe_upload_offset(upload_url, file_size, opener=urlopen):
+    """Query Google Resumable session status via `Content-Range: bytes */<total>`."""
+    req = Request(
+        upload_url,
+        data=b"",
+        method="PUT",
+        headers={
+            "Content-Length": "0",
+            "Content-Range": f"bytes */{file_size}",
+            "User-Agent": "AbyssStudio/1.6",
+        },
+    )
+    try:
+        with opener(req, timeout=30) as resp:
+            if resp.status in (200, 201):
+                return {"done": True, "response": json.loads(resp.read().decode("utf-8"))}
+            return {"done": False, "offset": parse_range_offset(resp.headers.get("Range")) or 0}
+    except HTTPError as err:
+        if err.code == 308:
+            offset = parse_range_offset(err.headers.get("Range") if err.headers else None)
+            return {"done": False, "offset": offset if offset is not None else 0}
+        raise
+
+
+def upload_video_chunks(
+    upload_url,
+    video_path,
+    file_size,
+    *,
+    chunk_bytes=CHUNK_BYTES,
+    max_retries=5,
+    opener=urlopen,
+    sleep_fn=time.sleep,
+):
     sent = 0
+    retries = 0
     with open(video_path, "rb") as fh:
         while sent < file_size:
-            chunk = fh.read(CHUNK_BYTES)
+            fh.seek(sent)
+            chunk = fh.read(chunk_bytes)
             if not chunk:
                 break
             end = sent + len(chunk) - 1
@@ -143,22 +205,63 @@ def upload_video_chunks(upload_url, video_path, file_size):
                     "Content-Length": str(len(chunk)),
                     "Content-Type": "video/mp4",
                     "Content-Range": f"bytes {sent}-{end}/{file_size}",
-                    "User-Agent": "AbyssStudio/1.5",
+                    "User-Agent": "AbyssStudio/1.6",
                 },
             )
             try:
-                with urlopen(req, timeout=180) as resp:
+                with opener(req, timeout=180) as resp:
                     sent = end + 1
+                    retries = 0
                     emit({"stage": "uploading", "sent": sent, "total": file_size, "pct": round(sent * 100 / file_size, 1)})
                     if resp.status in (200, 201):
                         return json.loads(resp.read().decode("utf-8"))
             except HTTPError as err:
                 if err.code == 308:
-                    sent = end + 1
+                    # Strictly trust Google's confirmed Range offset (never blindly assume full chunk persisted)
+                    confirmed = parse_range_offset(err.headers.get("Range") if err.headers else None)
+                    if confirmed is not None:
+                        if confirmed <= sent:
+                            retries += 1
+                            if retries > max_retries:
+                                raise youtube_account.GoogleError("Phiên tải lên YouTube không tiến triển sau nhiều lần thử lại.") from None
+                            sleep_fn(retry_delay_seconds(retries))
+                        else:
+                            retries = 0
+                        sent = min(file_size, confirmed)
+                    else:
+                        # Missing Range header on 308 indicates 0 bytes committed on server
+                        retries += 1
+                        if retries > max_retries:
+                            raise youtube_account.GoogleError("YouTube không xác nhận được byte đã nhận (308 thiếu Range).") from None
+                        sent = 0
+                        sleep_fn(retry_delay_seconds(retries))
                     emit({"stage": "uploading", "sent": sent, "total": file_size, "pct": round(sent * 100 / file_size, 1)})
+                    continue
+                if err.code in TRANSIENT_HTTP_CODES and retries < max_retries:
+                    retries += 1
+                    ra = err.headers.get("Retry-After") if err.headers else None
+                    sleep_fn(retry_delay_seconds(retries, ra))
+                    try:
+                        probed = probe_upload_offset(upload_url, file_size, opener=opener)
+                        if probed.get("done"):
+                            return probed["response"]
+                        sent = min(file_size, int(probed.get("offset", 0)))
+                    except Exception:
+                        pass
                     continue
                 raise youtube_account.GoogleError(_http_error_message(err, "Tải MP4 lên YouTube bị gián đoạn")) from None
             except (URLError, TimeoutError):
+                if retries < max_retries:
+                    retries += 1
+                    sleep_fn(retry_delay_seconds(retries))
+                    try:
+                        probed = probe_upload_offset(upload_url, file_size, opener=opener)
+                        if probed.get("done"):
+                            return probed["response"]
+                        sent = min(file_size, int(probed.get("offset", 0)))
+                    except Exception:
+                        pass
+                    continue
                 raise youtube_account.GoogleError("Mất kết nối mạng trong lúc tải MP4 lên YouTube.") from None
     raise youtube_account.GoogleError("Không nhận được xác nhận hoàn tất từ YouTube sau khi tải tệp.")
 

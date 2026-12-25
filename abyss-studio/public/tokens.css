@@ -1799,8 +1799,8 @@ dialog.cmd-palette::backdrop {
 .accel-pill.is-opt strong { color: var(--text-muted); }
 .accel-pill small { font-size: 11px; color: var(--text-secondary); }
 
-/* Collapsible Bottom Live Status Rail & Agent Trace Drawer */
-body.has-live-rail main { padding-bottom: 62px !important; }
+/* Collapsible Bottom Live Status Rail & Agent Trace Drawer (Default: Quiet Corner Pill) */
+body.has-live-rail main { padding-bottom: 28px !important; }
 .live-rail-wrap {
   position: fixed;
   left: 0;
@@ -1809,6 +1809,35 @@ body.has-live-rail main { padding-bottom: 62px !important; }
   z-index: 40;
   background: var(--surface-1);
   border-top: 1px solid var(--border-strong);
+}
+.live-rail-wrap.is-compact {
+  left: 14px;
+  right: auto;
+  bottom: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--surface-2) 86%, transparent);
+  box-shadow: 0 6px 20px -8px oklch(0% 0 0 / 0.65);
+}
+@media (max-width: 800px) {
+  .live-rail-wrap.is-compact {
+    display: none;
+  }
+}
+.live-rail-wrap.is-compact .live-status-bar {
+  height: 30px;
+  padding: 0 10px;
+  gap: 0;
+}
+.live-rail-wrap.is-compact .rail-details-strip {
+  display: none;
+}
+.rail-details-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
 }
 .live-status-bar {
   display: flex;
@@ -4684,6 +4713,306 @@ dialog.cm2-dialog::backdrop {
   display: grid;
   gap: 6px;
 }
+/* ==========================================================================
+ * Wave 2 Minimalist Sidebar (7+1), Clean #portfolio Toolbar & Global Views
+ * ========================================================================== */
+.cm2-side-add .ui-icon {
+  width: 13px;
+  height: 13px;
+}
+
+#monitor-nav {
+  display: grid;
+  gap: 2px;
+  margin-top: 14px;
+}
+
+@media (max-width: 800px) {
+  #monitor-nav:not(.is-open) {
+    display: none !important;
+  }
+  .cmd-trigger-btn span,
+  .cmd-trigger-btn kbd {
+    display: none;
+  }
+  .cmd-trigger-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+#monitor-nav .nav-group-label {
+  display: block;
+  margin: 12px 10px 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+#monitor-nav .nav-group-label:first-child {
+  margin-top: 2px;
+}
+
+#monitor-nav a {
+  display: flex !important;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px !important;
+  min-height: 34px;
+  border-radius: 8px;
+  font-size: 13px !important;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+#monitor-nav a > span:not(.nav-pill-badge) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#monitor-nav a .ui-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.side-system-fold {
+  margin-top: 10px !important;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.side-system-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.side-system-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.side-system-fold > summary:hover {
+  background: var(--surface-3);
+  color: var(--text-primary);
+}
+
+.side-system-fold > summary .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.side-system-fold .side-fold-chevron {
+  margin-left: auto;
+  width: 14px !important;
+  height: 14px !important;
+  transition: transform 160ms var(--ease-out);
+}
+
+.side-system-fold[open] .side-fold-chevron {
+  transform: rotate(180deg);
+}
+
+.side-system-links {
+  display: grid;
+  gap: 2px;
+  padding-top: 4px;
+}
+
+.side-system-links a {
+  padding-left: 14px !important;
+  font-size: 12.5px !important;
+  min-height: 32px !important;
+  color: var(--text-secondary) !important;
+}
+
+.side-system-links a.side-sub-ext {
+  opacity: 0.8;
+}
+
+/* Hide redundant single-channel header chrome on multi-channel/global views */
+.shell > main[data-global-view] .cm2-title-row,
+.shell > main[data-global-view] .channel-links,
+.shell > main[data-global-view] #edit-current-channel,
+.shell > main[data-global-view] #sync-yt-names {
+  display: none !important;
+}
+
+.shell > main[data-global-view] .heading {
+  margin-bottom: 14px;
+}
+
+/* Clean #portfolio Compact Action Strip + Popover Menu */
+.pf-compact-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pf-compact-bar .sub {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.pf-compact-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pf-compact-actions button {
+  height: 34px;
+  padding: 0 13px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pf-more-menu {
+  position: relative;
+  margin: 0 !important;
+}
+
+.pf-more-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.pf-more-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.pf-more-menu > summary:hover {
+  border-color: var(--accent-teal);
+}
+
+.pf-more-menu > summary .ui-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.pf-more-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 25;
+  min-width: 220px;
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 16px 38px -12px oklch(0% 0 0 / 0.78);
+}
+
+.pf-more-panel button {
+  width: 100%;
+  justify-content: flex-start;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 550;
+  background: transparent !important;
+  border-color: transparent !important;
+  text-align: left;
+}
+
+.pf-more-panel button:hover {
+  background: var(--surface-3) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+/* Collapsible 2-Machine Scheduler Bar on #portfolio */
+details.sched2-fold {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.sched2-fold-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.sched2-fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.sched2-fold-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.sched2-fold-title .ui-icon {
+  width: 17px;
+  height: 17px;
+  color: var(--accent-teal);
+}
+
+.sched2-fold-title strong {
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.sched2-fold-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.sched2-fold-hint .ui-icon {
+  width: 14px;
+  height: 14px;
+  transition: transform 160ms var(--ease-out);
+}
+
+details.sched2-fold[open] .sched2-fold-hint .ui-icon {
+  transform: rotate(180deg);
+}
+
+details.sched2-fold > .sched2-card {
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 14px;
+}
+
 @media (max-width: 720px) {
   .post-topbar {
     align-items: stretch;
@@ -4695,5 +5024,9 @@ dialog.cm2-dialog::backdrop {
   .post-sync-actions button,
   .post-hybrid-actions button {
     flex: 1 1 auto;
+  }
+  .pf-more-panel {
+    right: auto;
+    left: 0;
   }
 }

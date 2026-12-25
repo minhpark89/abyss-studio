@@ -52,7 +52,7 @@ function channelTile({id,workspace,name,color,count}){
  const displayTitle=workspace?.title||name;
  const initials=displayTitle.trim().split(/\s+/).filter(w=>/[\p{L}\p{N}]/u.test(w)).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
  const art=covers.has(workspace?.id)
-   ? `<svg class="cover-art" viewBox="0 0 400 164" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="/ui-icons.svg#cover-${workspace.id}"></use></svg>`
+   ? `<svg class="cover-art" viewBox="0 0 400 164" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="/channel-covers.svg#cover-${workspace.id}"></use></svg>`
    : `<span class="cover-initials" aria-hidden="true">${esc(initials)}</span>`;
  const info=count===null?'Hồ sơ sản xuất':count+' việc mở';
  const episode=workspace?.checkpoint?.episode;

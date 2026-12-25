@@ -1,11 +1,31 @@
 <!doctype html>
 <html lang="vi">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a0f14"><link rel="icon" type="image/svg+xml" href="/ui-icons.svg"><script type="importmap">{"imports":{"preact":"/vendor/preact.module.js","preact/hooks":"/vendor/preact-hooks.module.js","htm":"/vendor/htm.module.js","@preact/signals-core":"/vendor/signals-core.module.js","idiomorph":"/vendor/idiomorph.esm.js","uplot":"/vendor/uPlot.esm.js","wavesurfer.js":"/vendor/wavesurfer.esm.js"}}</script><link rel="stylesheet" href="/control-room.css"><link rel="stylesheet" href="/app-controls.css"><link rel="stylesheet" href="/vendor/uPlot.min.css"><link rel="stylesheet" href="/vendor/img-comparison-slider.css"><link rel="stylesheet" href="/tokens.css"><title>Trung tâm theo dõi · Abyss Studio</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a0f14"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><script type="importmap">{"imports":{"preact":"/vendor/preact.module.js","preact/hooks":"/vendor/preact-hooks.module.js","htm":"/vendor/htm.module.js","@preact/signals-core":"/vendor/signals-core.module.js","idiomorph":"/vendor/idiomorph.esm.js","uplot":"/vendor/uPlot.esm.js","wavesurfer.js":"/vendor/wavesurfer.esm.js"}}</script><link rel="stylesheet" href="/control-room.css"><link rel="stylesheet" href="/app-controls.css"><link rel="stylesheet" href="/vendor/uPlot.min.css"><link rel="stylesheet" href="/vendor/img-comparison-slider.css"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/posting-hub.css"><title>Trung tâm theo dõi · Abyss Studio</title></head>
 <body>
 <header class="app-bar"><a class="app-brand" data-board-link href="/#channels" aria-label="Abyss Studio"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#brand"></use></svg><span>Abyss <b>Studio</b></span></a><div class="workspace-switch nav-pills" role="navigation" aria-label="Không gian làm việc"><a class="nav-link" data-board-link href="/#channels"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dashboard"></use></svg><span>Quản lý công việc</span></a><a class="nav-link active" href="/control-room" aria-current="page"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#monitor"></use></svg><span>Theo dõi kênh</span></a></div><div class="app-actions"><span class="signal" id="signal" role="status">Đang kết nối</span><a class="app-icon-btn" data-youtube-settings href="#analytics" title="Cài đặt kết nối YouTube" aria-label="Cài đặt kết nối YouTube"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#sliders"></use></svg></a></div><button type="button" id="monitor-menu" aria-controls="monitor-nav" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#menu"></use></svg> Menu</button></header>
-<div class="shell"><aside><div class="cm2-side-head"><label for="channel">Không gian kênh</label><button type="button" id="cm2-quick-add" class="cm2-side-add" title="Thêm kênh mới 1-click">+ Kênh</button></div><select id="channel" aria-label="Chọn kênh"></select>
-<nav id="monitor-nav" aria-label="Điều hướng theo dõi"><a href="#overview" data-view="overview"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dashboard"></use></svg>Tổng quan</a><a href="#portfolio" data-view="portfolio"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#channels"></use></svg>Quản lý đa kênh <span id="portfolio-nav-badge" class="nav-pill-badge" hidden></span></a><a href="#inbox" data-view="inbox"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#inbox"></use></svg>Hộp thư Duyệt <span id="inbox-nav-badge" class="nav-pill-badge" hidden></span></a><a href="#review" data-view="review"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#review"></use></svg>Phòng duyệt Frame.io</a><a href="#analytics" data-view="analytics"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#monitor"></use></svg>Phân tích YouTube</a><a href="#library" data-view="library"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#library"></use></svg>Kho video</a><a href="#posting" data-view="posting"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#posting"></use></svg>Gói đăng tay</a><a href="#pipeline" data-view="pipeline"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dag-nodes"></use></svg>Quy trình &amp; Auto</a><a href="#radar" data-view="radar"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#radar"></use></svg>Radar Key &amp; Niche</a><a href="#plan" id="plan-nav" data-view="plan"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#plan"></use></svg>Kế hoạch hằng ngày</a><a href="#chrome" data-view="chrome"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#chrome"></use></svg>Chrome &amp; proxy</a><a href="#fleet" data-view="fleet"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#gpu-bolt"></use></svg>Đội máy (Fleet)</a></nav>
-<div class="side-bottom"><a data-youtube-settings href="#analytics">Kết nối YouTube ↗</a><a href="/fieldnotes" id="posting-tools">Gói đăng &amp; mốc đo ↗</a></div></aside>
+<div class="shell"><aside><div class="cm2-side-head"><label for="channel">Kênh đang chọn</label><button type="button" id="cm2-quick-add" class="cm2-side-add" title="Thêm kênh mới"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#plus"></use></svg> Kênh</button></div><select id="channel" aria-label="Chọn kênh"></select>
+<nav id="monitor-nav" aria-label="Điều hướng theo dõi">
+  <span class="nav-group-label">Xuất bản</span>
+  <a href="#posting" data-view="posting"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#posting"></use></svg><span>Đăng đa nền tảng</span></a>
+  <a href="#portfolio" data-view="portfolio"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#channels"></use></svg><span>Quản lý đa kênh</span><span id="portfolio-nav-badge" class="nav-pill-badge" hidden></span></a>
+  <a href="#inbox" data-view="inbox"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#inbox"></use></svg><span>Hộp thư duyệt</span><span id="inbox-nav-badge" class="nav-pill-badge" hidden></span></a>
+  <span class="nav-group-label">Kênh hiện tại</span>
+  <a href="#overview" data-view="overview"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dashboard"></use></svg><span>Tổng quan</span></a>
+  <a href="#library" data-view="library"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#library"></use></svg><span>Kho video</span></a>
+  <a href="#review" data-view="review"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#review"></use></svg><span>Phòng duyệt</span></a>
+  <a href="#analytics" data-view="analytics"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#monitor"></use></svg><span>Phân tích</span></a>
+  <details class="side-system-fold" id="side-system-fold">
+    <summary><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#wrench"></use></svg><span>Hệ thống &amp; Tự động</span><svg class="ui-icon side-fold-chevron" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#chevron"></use></svg></summary>
+    <div class="side-system-links">
+      <a href="#pipeline" data-view="pipeline"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#dag-nodes"></use></svg><span>Quy trình &amp; Auto</span></a>
+      <a href="#radar" data-view="radar"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#radar"></use></svg><span>Radar chủ đề</span></a>
+      <a href="#plan" id="plan-nav" data-view="plan"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#plan"></use></svg><span>Kế hoạch ngày</span></a>
+      <a href="#chrome" data-view="chrome"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#globe-proxy"></use></svg><span>Chrome &amp; Proxy</span></a>
+      <a href="#fleet" data-view="fleet"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#gpu-bolt"></use></svg><span>Đội máy</span></a>
+      <a href="/fieldnotes" id="posting-tools" class="side-sub-ext"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#external-link"></use></svg><span>Mốc đo Fieldnotes</span></a>
+    </div>
+  </details>
+</nav></aside>
 <main><div class="heading"><div><div class="cm2-title-row"><p id="channel-name" class="overline">ABYSS STUDIO</p><span id="channel-meta-strip" class="cm2-meta-strip"></span></div><h1 id="heading">Tổng quan kênh</h1></div><div class="heading-actions"><button id="edit-current-channel" type="button" title="Sửa cấu hình &amp; lịch đăng của kênh hiện tại"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#schedule"></use></svg><span>Lịch &amp; kênh</span></button><button id="sync-yt-names" type="button" title="Đồng bộ tên kênh thật và @handle từ YouTube OAuth"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#users"></use></svg><span>Đồng bộ tên YT</span></button><button id="sync" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#refresh"></use></svg><span>Đồng bộ nguồn</span></button></div></div>
 <div id="archived-banner" class="cm2-archived-banner" hidden><span>Kênh này đang ở trạng thái <strong>Lưu trữ</strong> (đã ẩn khỏi lịch chạy Auto, dữ liệu gốc trong <code>production/</code> vẫn an toàn 100%).</span><button type="button" id="archived-banner-restore" class="btn-primary">Khôi phục kênh</button></div>
 <p id="notice" role="status" hidden></p>
@@ -49,7 +69,7 @@
   <article class="card review-workbench">
     <div class="card-head">
       <div>
-        <h2>Phòng duyệt chuẩn Frame.io (Timecode · Waveform · Ghim tọa độ Steering)</h2>
+        <h2>Phòng duyệt video &amp; Ghi chú khung hình</h2>
         <p class="sub"><span id="rv-tc">00:00:00:00 · 30fps</span> · <span id="rv-scope-meta">Chỉ hiển thị video của kênh đang chọn</span></p>
       </div>
       <div class="pf-toolbar">
@@ -120,59 +140,66 @@
   </article>
 </section>
 <section id="portfolio" hidden>
+  <div class="pf-compact-bar">
+    <p id="portfolio-cycle-meta" class="sub"></p>
+    <div class="pf-compact-actions">
+      <button type="button" id="portfolio-add-channel" class="btn-primary"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#plus"></use></svg> Thêm kênh mới</button>
+      <details class="pf-more-menu">
+        <summary><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#more-vertical"></use></svg> Tác vụ</summary>
+        <div class="pf-more-panel">
+          <button type="button" id="portfolio-sync-youtube"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#refresh"></use></svg> Đồng bộ tên YouTube</button>
+          <button type="button" id="portfolio-run-cycle"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#sparkles"></use></svg> Chạy tự động hôm nay</button>
+          <button type="button" id="portfolio-scan-radar"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#radar"></use></svg> Quét chủ đề tất cả kênh</button>
+          <button type="button" id="portfolio-copy-task"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#schedule"></use></svg> Chép lệnh lịch 07:30</button>
+        </div>
+      </details>
+    </div>
+  </div>
+  <p id="portfolio-feedback" class="inline-feedback" role="status"></p>
   <div id="portfolio-kpis" class="kpis"></div>
   <div id="portfolio-unbound-banner" class="card cm2-unbound-banner" hidden></div>
-  <article class="card autopilot-bar">
-    <div class="card-head">
-      <div><h2>Quản lý đa kênh &amp; Lịch đăng xuất bản (Channel Manager v2)</h2><p id="portfolio-cycle-meta" class="sub"></p></div>
-      <div class="pf-toolbar">
-        <button type="button" id="portfolio-add-channel" class="btn-primary"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#plus"></use></svg> Thêm kênh mới</button>
-        <button type="button" id="portfolio-sync-youtube"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#refresh"></use></svg> Đồng bộ tên từ YouTube</button>
-        <button type="button" id="portfolio-run-cycle"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#sparkles"></use></svg> Chạy Chu kỳ Auto</button>
-        <button type="button" id="portfolio-scan-radar">Quét Radar tất cả kênh</button>
-        <button type="button" id="portfolio-copy-task">Lệnh lịch 07:30</button>
-      </div>
-    </div>
-    <p id="portfolio-feedback" class="inline-feedback" role="status"></p>
-  </article>
   <article class="card cm2-calendar-card">
     <div class="card-head">
-      <div><h2>Lịch đăng 7 ngày tới (Giờ Việt Nam · Chuẩn bị 2 máy)</h2><p class="sub">Theo dõi nhịp đăng từng kênh trên Laptop &amp; PC 24/7 — bấm vào từng suất để mở kênh hoặc sửa lịch.</p></div>
+      <div><h2>Lịch đăng 7 ngày tới</h2><p class="sub">Theo dõi nhịp đăng trên Laptop &amp; PC 24/7 — bấm vào từng suất để mở kênh hoặc sửa lịch.</p></div>
       <div class="cm2-cal-legend">
-        <span class="cm2-dot-legend"><i class="is-ready"></i>Sẵn sàng đăng tay</span>
+        <span class="cm2-dot-legend"><i class="is-ready"></i>Sẵn sàng đăng</span>
         <span class="cm2-dot-legend"><i class="is-review"></i>Chờ duyệt</span>
         <span class="cm2-dot-legend"><i class="is-work"></i>Đang chuẩn bị</span>
       </div>
     </div>
     <div id="portfolio-calendar-7d" class="cm2-cal-grid"></div>
   </article>
-  <article class="card sched2-card" id="portfolio-scheduler-card">
-    <div class="card-head">
-      <div>
-        <h2>Auto Check &amp; Render 2 Máy (Đợt 2 · Single-GPU Queue &amp; Catch-up)</h2>
-        <p id="sched2-meta" class="sub">Đang đọc trạng thái lịch chạy 2 máy, khóa hàng đợi 1 GPU và Muse VPN…</p>
+  <details class="card sched2-fold" id="portfolio-scheduler-card">
+    <summary class="sched2-fold-summary">
+      <div class="sched2-fold-title">
+        <svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#gpu-bolt"></use></svg>
+        <strong>Lịch chạy tự động 2 máy</strong>
+        <span id="sched2-meta" class="sub">Đang đọc trạng thái Laptop &amp; PC 24/7…</span>
       </div>
+      <span class="sched2-fold-hint">Chi tiết <svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#chevron"></use></svg></span>
+    </summary>
+    <div class="sched2-card">
       <div class="pf-toolbar">
-        <button type="button" id="sched2-check-btn"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#qa-shield"></use></svg> Kiểm tra lịch (Dry-Run)</button>
-        <button type="button" id="sched2-run-local-btn" class="btn-primary"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#gpu-bolt"></use></svg> Chạy Catch-up máy này</button>
-        <button type="button" id="sched2-copy-laptop" title="Chép lệnh cài Windows Task Scheduler At Logon + Catch-up cho Laptop">Lệnh lịch Laptop</button>
-        <button type="button" id="sched2-copy-pc247" title="Chép lệnh cài Windows Task Scheduler Overnight 01:00 cho PC 24/7">Lệnh lịch PC 24/7</button>
+        <button type="button" id="sched2-check-btn"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#qa-shield"></use></svg> Kiểm tra lịch</button>
+        <button type="button" id="sched2-run-local-btn" class="btn-primary"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#gpu-bolt"></use></svg> Chạy bù trên máy này</button>
+        <button type="button" id="sched2-copy-laptop" title="Chép lệnh cài lịch Windows cho Laptop">Lệnh lịch Laptop</button>
+        <button type="button" id="sched2-copy-pc247" title="Chép lệnh cài lịch Windows qua đêm cho PC 24/7">Lệnh lịch PC 24/7</button>
       </div>
+      <p id="sched2-feedback" class="inline-feedback" role="status"></p>
+      <div id="sched2-machines" class="sched2-machines"></div>
+      <details class="sched2-cli-fold">
+        <summary>Lệnh CLI điều phối 2 máy</summary>
+        <div id="sched2-cli-list" class="sched2-cli-grid"></div>
+      </details>
     </div>
-    <p id="sched2-feedback" class="inline-feedback" role="status"></p>
-    <div id="sched2-machines" class="sched2-machines"></div>
-    <details class="sched2-cli-fold">
-      <summary>Bộ lệnh nhanh <code>abyss</code> CLI điều phối 2 máy (bấm để xem / chép)</summary>
-      <div id="sched2-cli-list" class="sched2-cli-grid"></div>
-    </details>
-  </article>
+  </details>
   <div class="cm2-filter-bar" role="group" aria-label="Lọc danh sách kênh">
-    <button type="button" class="cm2-pill" data-pf-filter="all" aria-pressed="true">Tất cả đang chạy <span data-pf-count="all">0</span></button>
+    <button type="button" class="cm2-pill" data-pf-filter="all" aria-pressed="true">Đang chạy <span data-pf-count="all">0</span></button>
     <button type="button" class="cm2-pill" data-pf-filter="due" aria-pressed="false">Hôm nay / Ngày mai <span data-pf-count="due">0</span></button>
-    <button type="button" class="cm2-pill" data-pf-filter="ready" aria-pressed="false">Sẵn sàng đăng tay <span data-pf-count="ready">0</span></button>
+    <button type="button" class="cm2-pill" data-pf-filter="ready" aria-pressed="false">Sẵn sàng đăng <span data-pf-count="ready">0</span></button>
     <button type="button" class="cm2-pill" data-pf-filter="laptop-burst" aria-pressed="false">Laptop <span data-pf-count="laptop-burst">0</span></button>
     <button type="button" class="cm2-pill" data-pf-filter="pc-247-hub" aria-pressed="false">PC 24/7 <span data-pf-count="pc-247-hub">0</span></button>
-    <button type="button" class="cm2-pill" data-pf-filter="archived" aria-pressed="false">Đã lưu trữ <span data-pf-count="archived">0</span></button>
+    <button type="button" class="cm2-pill" data-pf-filter="archived" aria-pressed="false">Lưu trữ <span data-pf-count="archived">0</span></button>
   </div>
   <div id="portfolio-grid" class="pf-grid"></div>
   <article id="portfolio-archived-wrap" class="card cm2-archived-card" hidden></article>
@@ -466,7 +493,7 @@
   </article>
   <article class="card" id="analytics-period" hidden><h2>Hiệu suất trong kỳ</h2><p class="sub" id="analytics-dates"></p><div id="analytics-metrics" class="kpis"></div></article>
   <article class="card" id="analytics-growth-card">
-    <div class="card-head"><h2>Growth Compiler &amp; Packaging Bandit (0 USD)</h2><button type="button" id="analytics-growth-compile" class="btn-primary">Biên dịch Growth kênh này</button></div>
+    <div class="card-head"><h2>Gợi ý tối ưu tiêu đề &amp; bìa</h2><button type="button" id="analytics-growth-compile" class="btn-primary">Phân tích gợi ý kênh này</button></div>
     <p id="analytics-growth-feedback" class="inline-feedback" role="status"></p>
     <div id="analytics-growth-body"></div>
   </article>
@@ -556,63 +583,292 @@
   <details id="plan-report" hidden><summary>Số liệu theo tập và bảng vận hành</summary><div id="plan-content"></div></details>
 </section>
 <section id="posting" hidden>
-  <article class="card">
-    <div class="post-topbar">
-      <div class="post-picker-wrap">
-        <label for="post-episode">Chọn tập</label>
-        <select id="post-episode"></select>
+  <article class="card op-shell">
+    <div class="op-source-bar">
+      <div class="op-source-row">
+        <div class="op-episode-field">
+          <label for="post-episode">Video nguồn</label>
+          <select id="post-episode" aria-label="Chọn tập đăng"></select>
+        </div>
+        <div class="op-source-actions">
+          <button type="button" id="post-auto-sync" title="Tự quét các tập đã render xong trong production/episodes/ và nạp vào Gói đăng"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#refresh"></use></svg> Đồng bộ gói đăng</button>
+          <button type="button" id="op-custom-toggle" title="Chọn một tệp MP4 bất kỳ trên máy để đăng đa nền tảng"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#folder-open"></use></svg> Chọn MP4 khác</button>
+        </div>
       </div>
-      <div class="post-sync-actions">
-        <button type="button" id="post-auto-sync" title="Tự quét các tập đã render xong trong production/episodes/ và nạp vào Gói đăng">↻ Đồng bộ Gói đăng</button>
+      <div id="op-connect-dock" class="op-connect-dock" role="region" aria-label="Kết nối và đồng bộ các nền tảng"></div>
+      <div id="op-custom-media" class="op-custom-media" hidden>
+        <input id="op-media-path" type="text" spellcheck="false" placeholder="Dán đường dẫn tệp MP4 trên máy (vd: E:\Videos\clip-9x16.mp4)…" aria-label="Đường dẫn tệp MP4 cục bộ">
+        <button type="button" id="op-load-media" class="btn-primary">Nạp video</button>
+      </div>
+      <div id="op-preflight-strip" class="op-preflight-strip" hidden></div>
+      <div id="op-reframe-popover" class="op-reframe-popover" hidden>
+        <label>Kiểu khung 9:16
+          <select id="op-reframe-mode">
+            <option value="cinema-band">Cinema-Band (Giữ nguyên bản đồ/HUD)</option>
+            <option value="blur-bg">Blur-BG (Nền mờ điện ảnh)</option>
+            <option value="center-crop">Center-Crop (Cắt giữa 9:16)</option>
+          </select>
+        </label>
+        <label class="op-num-field">Từ giây<input id="op-reframe-start" type="number" min="0" step="1" value="0"></label>
+        <label class="op-num-field">Dài (giây)<input id="op-reframe-dur" type="number" min="5" max="180" step="1" value="58"></label>
+        <div class="op-reframe-btns">
+          <button type="button" id="op-reframe-run" class="btn-primary"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#scissors"></use></svg> Tạo bản dọc 9:16</button>
+          <button type="button" id="op-reframe-cancel">Đóng</button>
+        </div>
       </div>
     </div>
+
     <p id="post-empty" class="sub" role="status"></p>
+    <p id="post-feedback" class="inline-feedback" role="status"></p>
+
     <div id="post-content" hidden>
       <a id="post-existing" class="text-link" hidden>Mở gói đăng của tập →</a>
-      <div id="post-package" hidden>
-        <div id="post-hybrid-bar" class="post-hybrid-bar">
-          <div class="post-hybrid-status">
-            <span id="post-draft-badge" class="badge">Chưa đẩy Nháp</span>
-            <small id="post-draft-note" class="sub">API chỉ đẩy Nháp Riêng tư (private) — không bao giờ tự công khai.</small>
+      <div id="post-package" class="op-grid" hidden>
+        <div class="op-left">
+          <div class="op-media-stage">
+            <div class="op-media-head">
+              <strong>Xem trước &amp; Ảnh bìa</strong>
+              <button type="button" id="op-safezone-toggle" class="op-safezone-btn" aria-pressed="false" title="Bật khung vùng an toàn 9:16 cho TikTok, Reels &amp; Shorts"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#safe-zone"></use></svg> Vùng an toàn 9:16</button>
+            </div>
+            <div id="op-player-frame" class="op-player-frame">
+              <div id="post-preview"></div>
+              <div id="op-safezone-overlay" class="op-safezone-overlay" hidden></div>
+            </div>
+            <div id="post-covers"></div>
+            <div id="post-files"></div>
           </div>
-          <div class="post-hybrid-actions">
-            <button type="button" id="post-upload-draft" class="btn-primary">Đẩy Nháp YouTube (API · Riêng tư)</button>
-            <button type="button" id="post-grant-upload" hidden>Cấp quyền Đẩy Nháp (Private)</button>
-            <button type="button" id="post-open-chrome-studio">Mở Studio (Chrome kênh)</button>
-            <a id="post-open-draft-link" class="text-link" target="_blank" rel="noopener noreferrer" hidden>Sửa Nháp trên Studio ↗</a>
-          </div>
-          <div id="post-upload-progress" class="post-upload-progress" hidden>
-            <span id="post-upload-progress-text" class="sub">Đang tải Nháp lên YouTube…</span>
-            <div class="meter"><i id="post-upload-progress-fill" style="width:0%"></i></div>
+
+          <div class="op-master-card">
+            <div class="op-master-head">
+              <strong>Nội dung gốc</strong>
+              <button type="button" id="op-btn-adapt" class="op-adapt-btn" title="Tự chuyển thể caption &amp; hashtag chuẩn riêng cho YouTube, FB Reels, IG Reels và TikTok"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#sparkles"></use></svg> Tự tối ưu 4 mạng</button>
+            </div>
+            <div class="op-field-group">
+              <div class="post-copy"><label for="post-title">Tiêu đề</label><button type="button" class="op-copy-btn" data-copy="post-title"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#copy-check"></use></svg> Chép</button></div>
+              <input id="post-title" placeholder="Tiêu đề video…">
+            </div>
+            <div class="op-field-group">
+              <div class="post-copy"><label for="post-description">Mô tả / Caption gốc</label><button type="button" class="op-copy-btn" data-copy="post-description"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#copy-check"></use></svg> Chép</button></div>
+              <textarea id="post-description" rows="4" placeholder="Mô tả hoặc caption dùng chung cho các nền tảng…"></textarea>
+            </div>
+            <div id="post-tags-row" class="op-field-group" hidden>
+              <div class="post-copy"><label for="post-tags">Tags / Hashtags</label><button type="button" class="op-copy-btn" data-copy="post-tags"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#copy-check"></use></svg> Chép</button></div>
+              <textarea id="post-tags" rows="2" placeholder="từ khóa, #shorts, #reels…"></textarea>
+            </div>
           </div>
         </div>
-        <div class="post-copy"><label for="post-title">Tiêu đề YouTube</label><button type="button" data-copy="post-title">Chép tiêu đề</button></div>
-        <input id="post-title" readonly>
-        <div class="post-copy"><label for="post-description">Mô tả YouTube</label><button type="button" data-copy="post-description">Chép mô tả</button></div>
-        <textarea id="post-description" rows="8" readonly></textarea>
-        <div id="post-tags-row" hidden>
-          <div class="post-copy"><label for="post-tags">Tags của video</label><button type="button" data-copy="post-tags">Chép tags</button></div>
-          <textarea id="post-tags" rows="3" readonly></textarea>
+
+        <div class="op-right">
+          <div class="op-matrix-card">
+            <div class="op-matrix-head">
+              <div class="op-matrix-title">
+                <strong>Chọn nền tảng xuất bản</strong>
+                <span class="op-lock-pill"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#draft-lock"></use></svg> Mặc định: Chỉ Nháp</span>
+              </div>
+              <div class="op-matrix-tools">
+                <button type="button" id="op-select-all">Chọn tất cả</button>
+                <button type="button" id="op-add-dest-toggle"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#plus"></use></svg> Thêm đích</button>
+              </div>
+            </div>
+
+            <form id="op-add-dest-form" class="op-add-dest" hidden>
+              <div class="op-add-dest-grid">
+                <label>Nền tảng
+                  <select id="op-dest-platform">
+                    <option value="youtube">YouTube (Long / Shorts)</option>
+                    <option value="facebook_reels">Facebook Page (Reels)</option>
+                    <option value="facebook_profile_reels">Facebook Cá nhân (Reels · AI Chrome)</option>
+                    <option value="tiktok">TikTok</option>
+                    <option value="instagram_reels">Instagram Reels (tùy chọn)</option>
+                  </select>
+                </label>
+                <label>Tên tài khoản / Page *
+                  <input id="op-dest-label" maxlength="80" placeholder="vd: Page chính hoặc @pipandplunk.tt" required>
+                </label>
+                <label>Chế độ mặc định
+                  <select id="op-dest-mode">
+                    <option value="chrome_ai">AI Chrome (Chỉ Nháp)</option>
+                    <option value="api">API chính thức</option>
+                    <option value="manual">Đăng tay 1-chạm</option>
+                  </select>
+                </label>
+                <label>Máy chạy (Fleet 2 PC)
+                  <select id="op-dest-node">
+                    <option value="local">Máy hiện tại (Local)</option>
+                    <option value="laptop-burst">Laptop (laptop-burst)</option>
+                    <option value="pc-247-hub">PC 24/7 (Tailscale Fleet)</option>
+                  </select>
+                </label>
+                <label>Tài khoản / Page đã nối API
+                  <select id="op-dest-account"><option value="">Chưa chọn (hoặc dùng Chrome riêng)</option></select>
+                </label>
+                <label>Hồ sơ Chrome riêng
+                  <select id="op-dest-chrome"><option value="">Tự chọn Chrome riêng của kênh</option></select>
+                </label>
+              </div>
+              <div class="op-add-dest-foot">
+                <button type="button" id="op-add-dest-cancel">Hủy</button>
+                <button type="submit" class="btn-primary">Lưu đích xuất bản</button>
+              </div>
+            </form>
+
+            <div id="op-dest-list" class="op-dest-list"></div>
+            <p id="op-stagger-hint" class="op-stagger-hint" hidden></p>
+
+            <div class="op-sticky-bar">
+              <div class="op-sticky-meta">
+                <span id="op-sticky-summary" class="op-sticky-summary">Chọn nền tảng để bắt đầu xuất bản an toàn.</span>
+                <div id="op-receipt-strip" class="op-receipt-strip"></div>
+              </div>
+              <button type="button" id="op-execute-btn" class="btn-primary" disabled><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#upload-cloud"></use></svg><span>Đẩy nền tảng đã chọn (Chỉ Nháp)</span></button>
+            </div>
+          </div>
+
+          <div id="post-hybrid-bar" class="post-hybrid-bar">
+            <div class="post-hybrid-status">
+              <span id="post-draft-badge" class="badge">YouTube Nháp</span>
+              <small id="post-draft-note" class="sub">API chỉ đẩy bản Riêng tư (private).</small>
+            </div>
+            <div class="post-hybrid-actions">
+              <button type="button" id="post-upload-draft">Đẩy Nháp YouTube (API)</button>
+              <button type="button" id="post-grant-upload" hidden>Cấp quyền tải Nháp YT</button>
+              <button type="button" id="post-open-chrome-studio">Mở Studio (Chrome kênh)</button>
+              <a id="post-open-draft-link" class="text-link" target="_blank" rel="noopener noreferrer" hidden>Sửa Nháp Studio</a>
+            </div>
+            <div id="post-upload-progress" class="post-upload-progress" hidden>
+              <span id="post-upload-progress-text" class="sub">Đang tải Nháp lên YouTube…</span>
+              <div class="meter"><i id="post-upload-progress-fill" style="width:0%"></i></div>
+            </div>
+          </div>
         </div>
-        <div id="post-files"></div>
-        <div id="post-preview"></div>
-        <div id="post-covers"></div>
       </div>
     </div>
-    <p id="post-feedback" role="status"></p>
   </article>
+  <dialog id="op-vault-dialog" class="cm2-dialog" aria-labelledby="op-vault-title">
+    <div class="cm2-dialog-shell">
+      <div class="cm2-dialog-head">
+        <div>
+          <p class="overline">ĐỒNG BỘ NỀN TẢNG &amp; KHO BÍ MẬT WINDOWS DPAPI · $0 LOCAL</p>
+          <h2 id="op-vault-title">Kết nối &amp; Quản lý Nền tảng</h2>
+        </div>
+        <button type="button" class="cm2-icon-btn" id="op-vault-close" aria-label="Đóng">✕</button>
+      </div>
+      <div class="cm2-dialog-body">
+        <div class="op-vault-tabs" role="tablist" aria-label="Nền tảng kết nối">
+          <button type="button" role="tab" class="is-youtube" data-vault-tab="youtube" aria-selected="false"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#platform-youtube"></use></svg> YouTube</button>
+          <button type="button" role="tab" class="is-facebook_reels" data-vault-tab="meta" aria-selected="true"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#platform-facebook"></use></svg> Facebook Page</button>
+          <button type="button" role="tab" class="is-facebook_profile_reels" data-vault-tab="fb_profile" aria-selected="false"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#platform-facebook"></use></svg> FB Cá nhân</button>
+          <button type="button" role="tab" class="is-tiktok" data-vault-tab="tiktok" aria-selected="false"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#platform-tiktok"></use></svg> TikTok</button>
+          <button type="button" role="tab" class="is-instagram_reels" data-vault-tab="instagram" aria-selected="false"><svg class="ui-icon" aria-hidden="true"><use href="/ui-icons.svg#platform-instagram"></use></svg> Instagram</button>
+        </div>
+
+        <p id="op-vault-msg" class="inline-feedback" role="status"></p>
+
+        <div data-vault-pane="youtube" class="op-vault-pane" hidden>
+          <div class="op-vault-status-row">
+            <span id="op-vault-yt-badge" class="badge">Đang kiểm tra YouTube…</span>
+            <span class="sub">YouTube Data API v3 khóa cứng chế độ <strong>Riêng tư (Private Draft)</strong> — không bao giờ tự công khai.</span>
+          </div>
+          <div id="op-vault-yt-card" class="op-vault-card"></div>
+          <div class="op-vault-actions">
+            <button type="button" id="op-vault-yt-grant" class="btn-primary" hidden>Cấp quyền Đẩy Nháp (Private) 1 lần</button>
+            <button type="button" id="op-vault-yt-link" class="btn-primary" hidden>Kết nối OAuth YouTube →</button>
+            <button type="button" id="op-vault-yt-studio">Mở YouTube Studio (Chrome kênh)</button>
+          </div>
+        </div>
+
+        <div data-vault-pane="meta" class="op-vault-pane">
+          <div class="op-vault-status-row">
+            <span id="op-vault-fb-badge" class="badge">Chưa kết nối Meta</span>
+            <span class="sub">Mã hóa cục bộ DPAPI theo user Windows — không bao giờ lưu bản rõ hay đẩy lên Git.</span>
+          </div>
+          <form id="op-vault-fb-form" class="op-vault-form">
+            <label class="cm2-field">User Access Token (từ nick Via quản trị Meta App) *
+              <input id="op-vault-fb-token" type="password" autocomplete="off" spellcheck="false" placeholder="EAA…" required>
+            </label>
+            <details class="op-vault-opt">
+              <summary>Tùy chọn: App ID &amp; App Secret (tự đổi sang token dài hạn 60 ngày)</summary>
+              <div class="cm2-form-grid" style="margin-top:8px">
+                <label class="cm2-field">Meta App ID<input id="op-vault-fb-appid" autocomplete="off" spellcheck="false" placeholder="vd: 123456789012345"></label>
+                <label class="cm2-field">Meta App Secret<input id="op-vault-fb-secret" type="password" autocomplete="off" spellcheck="false" placeholder="Tùy chọn"></label>
+              </div>
+            </details>
+            <div class="op-vault-actions">
+              <button type="submit" id="op-vault-fb-connect" class="btn-primary">Lấy danh sách Page</button>
+            </div>
+          </form>
+          <div id="op-vault-fb-pages" class="op-vault-list"></div>
+        </div>
+
+        <div data-vault-pane="fb_profile" class="op-vault-pane" hidden>
+          <div class="op-vault-status-row">
+            <span id="op-vault-fbp-badge" class="badge">Chrome riêng (Chỉ Nháp)</span>
+            <span class="sub">Meta không cấp API đăng Reels cho tài khoản cá nhân — dùng <strong>AI Chrome riêng (Chỉ Nháp)</strong> hoặc <strong>Đăng tay</strong>, tuyệt đối không đụng Chrome cá nhân trên PC.</span>
+          </div>
+          <div id="op-vault-fbp-card" class="op-vault-card"></div>
+          <div class="op-vault-actions">
+            <button type="button" id="op-vault-fbp-chrome" class="btn-primary">Quản lý Chrome riêng &amp; Proxy →</button>
+            <button type="button" id="op-vault-fbp-open">Mở Reels Cá nhân (Chrome kênh)</button>
+          </div>
+        </div>
+
+        <div data-vault-pane="tiktok" class="op-vault-pane" hidden>
+          <div class="op-vault-status-row">
+            <span id="op-vault-tt-badge" class="badge">Chưa kết nối TikTok</span>
+            <span class="sub">Mặc định đẩy Inbox Draft hoặc Riêng tư (SELF_ONLY) — không tự công khai.</span>
+          </div>
+          <form id="op-vault-tt-cfg-form" class="op-vault-form">
+            <div class="cm2-form-grid">
+              <label class="cm2-field">TikTok Client Key *<input id="op-vault-tt-key" autocomplete="off" spellcheck="false" placeholder="aw…"></label>
+              <label class="cm2-field">TikTok Client Secret *<input id="op-vault-tt-secret" type="password" autocomplete="off" spellcheck="false" placeholder="Secret"></label>
+              <label class="cm2-field cm2-wide">Redirect URI (tùy chọn)<input id="op-vault-tt-redirect" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:4320/oauth/tiktok/callback"></label>
+            </div>
+            <div class="op-vault-actions">
+              <button type="submit" id="op-vault-tt-save">Lưu cấu hình App</button>
+              <button type="button" id="op-vault-tt-auth" class="btn-primary">Chép link OAuth TikTok</button>
+            </div>
+          </form>
+          <div id="op-vault-tt-linkbox" class="op-vault-linkbox" hidden>
+            <label class="cm2-field">Liên kết cấp quyền TikTok (dán vào Chrome đang đăng nhập TikTok)
+              <input id="op-vault-tt-url" type="text" readonly spellcheck="false">
+            </label>
+          </div>
+          <form id="op-vault-tt-complete-form" class="op-vault-form">
+            <label class="cm2-field">Dán URL trả về hoặc mã code sau khi xác nhận TikTok
+              <input id="op-vault-tt-callback" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:4320/oauth/tiktok/callback?code=…&amp;state=…">
+            </label>
+            <div class="op-vault-actions">
+              <button type="submit" id="op-vault-tt-complete" class="btn-primary">Hoàn tất kết nối TikTok</button>
+            </div>
+          </form>
+          <div id="op-vault-tt-accounts" class="op-vault-list"></div>
+        </div>
+
+        <div data-vault-pane="instagram" class="op-vault-pane" hidden>
+          <p class="sub" style="margin:0">Instagram Business được tự động phát hiện từ Facebook Page ở tab <strong>Facebook Page</strong>. Hiện mặc định ẩn trên bảng đăng để giao diện thật gọn — bấm nút dưới khi bạn muốn mở rộng sang IG.</p>
+          <div id="op-vault-ig-accounts" class="op-vault-list"></div>
+          <div class="op-vault-actions">
+            <button type="button" id="op-vault-ig-add-chrome">+ Thêm đích Instagram (AI Chrome Meta Suite · Chỉ Nháp)</button>
+          </div>
+        </div>
+      </div>
+      <div class="cm2-dialog-foot">
+        <button type="button" id="op-vault-done">Xong</button>
+      </div>
+    </div>
+  </dialog>
 </section>
 <section id="library" hidden><div class="card"><div class="card-head"><h2>Danh sách video</h2><span id="row-count" class="sub"></span></div><div class="filters"><input id="search" type="search" placeholder="Tìm theo tiêu đề, mã tập…" aria-label="Tìm video"><select id="status" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option><option value="public">Công khai</option><option value="scheduled">Đã lên lịch</option><option value="private">Riêng tư</option><option value="unlisted">Không công khai</option><option value="local">Trong xưởng</option><option value="archived">Lịch sử feed</option></select></div><div id="videos"></div></div></section>
 <section id="pipeline" hidden>
   <div class="overview-grid"><article class="card"><div class="card-head"><h2>Tập hiện hành</h2><a data-board-link href="/#channels">Bảng công việc →</a></div><div id="progress"></div></article>
   <article class="card"><div class="card-head"><h2>Hàng đợi sản xuất</h2><span class="sub" id="queue-count"></span></div><div id="queue"></div><details id="queue-more" hidden><summary></summary><div></div></details></article></div>
   <article class="card" id="scene-dag-card" style="margin-top:16px">
-    <div class="card-head"><h2>Đồ thị Scene Action-Cache DAG (SVG tương tác)</h2><span class="sub">Bấm node để kiểm mã SHA-256 &amp; trạng thái bộ đệm CAS</span></div>
+    <div class="card-head"><h2>Tiến độ từng cảnh</h2><span class="sub">Bấm vào từng cảnh để xem chi tiết bộ đệm</span></div>
     <div id="scene-dag-svg-host"></div>
   </article>
   <article class="card" id="channel-workflow-studio" style="margin-top:16px">
     <div class="card-head">
-      <div><h2>Quy trình riêng &amp; Tự tối ưu kênh (WORKFLOW.md + Autopilot)</h2><p id="wf-engine-label" class="sub"></p></div>
+      <div><h2>Quy trình tự động của kênh</h2><p id="wf-engine-label" class="sub"></p></div>
       <div class="pf-toolbar"><button type="button" id="wf-synthesize-opts" class="btn-primary">Phân tích tối ưu kênh này</button></div>
     </div>
     <p id="wf-studio-feedback" class="inline-feedback" role="status"></p>
